@@ -1957,8 +1957,8 @@ function tracerPosition(recentrer) {
     radius:7, weight:3, color:'#fff', opacity:1,
     fillColor:'#3A63B8', fillOpacity:1
   }).addTo(coucheMoi);
-  if (recentrer && suivre) carteT.setView([maPosition.lat, maPosition.lng],
-    Math.max(carteT.getZoom(), 15));
+  /* Le suivi montre la position sans s'emparer de la carte : on peut la déplacer, zoomer,
+     regarder ailleurs pendant que le point bouge. Le bouton « Recadrer » ramène sur soi. */
 }
 
 /* Le cadrage suit la sélection : changer d'espèce recadre sur ses points, et l'arrivée tardive
@@ -2023,7 +2023,14 @@ async function tracerTerrain() {
   /* Le nombre de points entre dans le repère : un lot qui arrive en retard, ou une seconde
      tentative qui aboutit, change la clé et recadre, alors que la sélection n'a pas bougé. */
   const cle = retenues.join(',') + '|' + lots.reduce((s, l) => s + ((l || []).length), 0);
-  if (!vueT || cadreT !== cle) { cadrerTerrain(true); cadreT = cle; }
+  if (!vueT || cadreT !== cle) {
+    /* À l'ouverture, la carte se cadre sur la zone d'étude ; ce sont ensuite les changements
+       de sélection qui recadrent sur les points. */
+    const b = cadreT === null ? bornesLocales() : null;
+    if (b) carteT.fitBounds(b, { padding:[18, 18] });
+    else cadrerTerrain(true);
+    cadreT = cle;
+  }
 }
 
 /* La saisonnalité de l'espèce en douze barres, posée à côté de son nom. Dehors, la question
