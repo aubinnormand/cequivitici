@@ -537,15 +537,18 @@ async function chargerDisparitions() {
     }
 
     const liste = [];
-    for (let i = 0; i < candidates.length; i++) {
-      progression(t('disCharge'), 30 + (i / candidates.length) * 65);
-      /* La requête est bornée par d2 : elle ne peut renvoyer qu'une observation antérieure à
-         la limite, quel que soit le tri appliqué par le serveur. Se fier au seul order_by
-         laissait passer des espèces revues récemment quand le tri n'était pas honoré. */
-      const o = await premiereObs({ ...f, taxon_id:candidates[i].id, d2:limite }, 'desc');
+    // Vérifications par lots de quatre, en parallèle. Chaque requête est bornée par d2 : elle ne
+    // peut renvoyer qu'une observation antérieure à la limite, quel que soit le tri du serveur.
+    for (let i = 0; i < candidates.length; i += 4) {
+      progression(t('disCharge'), 30 + (Math.min(i, candidates.length) / candidates.length) * 65);
+      const lot = candidates.slice(i, i + 4);
+      const res = await Promise.all(lot.map(c =>
+        premiereObs({ ...f, taxon_id:c.id, d2:limite }, 'desc').then(o => ({ c, o }))));
       verifier(gen);
-      if (o && o.date && o.date <= limite) liste.push({ e:candidates[i], obs:o.obs, date:o.date });
-      else if (o) console.warn('Disparitions : date inattendue écartée', candidates[i].nom, o.date);
+      for (const { c, o } of res) {
+        if (o && o.date && o.date <= limite) liste.push({ e:c, obs:o.obs, date:o.date });
+        else if (o) console.warn('Disparitions : date inattendue écartée', c.nom, o.date);
+      }
     }
     liste.sort((a, b) => String(a.date).localeCompare(String(b.date)));
 

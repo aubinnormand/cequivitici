@@ -151,10 +151,12 @@ function presenceAttendue(id) {
   const p = !pts ? Promise.resolve('inconnu') : (async () => {
     const tuiles = new Map();
     for (const q of pts) tuiles.set(`${q.z}/${q.x}/${q.y}`, q);
-    let lu = false;
-    for (const cle of tuiles.keys()) {
-      const r = await lireTuileGeo(`${TUILES_INAT}/geomodel/${id}/${cle}.png?thresholded=true`);
-      if (r.statut !== 200) return 'inconnu';
+    // Toutes les tuiles partent ensemble (la file de lecture en limite le nombre à la fois).
+    const lues = await Promise.all([...tuiles.keys()].map(cle =>
+      lireTuileGeo(`${TUILES_INAT}/geomodel/${id}/${cle}.png?thresholded=true`).then(r => ({ cle, r }))));
+    let lu = false, manque = false;
+    for (const { cle, r } of lues) {
+      if (r.statut !== 200) { manque = true; continue; }
       lu = true;
       for (const q of pts) {
         if (`${q.z}/${q.x}/${q.y}` !== cle) continue;
@@ -166,6 +168,7 @@ function presenceAttendue(id) {
         }
       }
     }
+    if (manque) return 'inconnu';
     return lu ? 'non' : 'inconnu';
   })();
   presencesGeo.set(cle, p);
@@ -605,9 +608,7 @@ async function remplirPhotosTaxo(ids) {
   const annot = cpAnnot, qualite = etat.qualite;
   const cle = id => clePhotos(id, annot, false, qualite);
   const manque = [...new Set(ids)].filter(id => !taxoPhotos.has(cle(id)));
-  for (let i = 0; i < manque.length; i += TAXO_LOT) {
-    if (annot !== cpAnnot) return;
-    const lot = manque.slice(i, i + TAXO_LOT);
+  const unLot = async (lot) => {
     const p = { taxon_id:lot.join(','), photos:'true', captive:'false', verifiable:'true',
                 per_page:50, order_by:'votes', locale:langue };
     if (qualite === 'research') p.quality_grade = 'research';
@@ -632,6 +633,13 @@ async function remplirPhotosTaxo(ids) {
         if (u) img.src = u;
       });
     }
+  };
+  // Les lots partent trois à la fois ; un changement de menu annule les lots restants.
+  const lots = [];
+  for (let i = 0; i < manque.length; i += TAXO_LOT) lots.push(manque.slice(i, i + TAXO_LOT));
+  for (let i = 0; i < lots.length; i += 3) {
+    if (annot !== cpAnnot) return;
+    await Promise.all(lots.slice(i, i + 3).map(unLot));
   }
 }
 

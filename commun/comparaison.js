@@ -379,8 +379,8 @@ async function dessinerComparaison() {
     dessinerComparaison();
   }));
 
-  // Les colonnes se remplissent l'une après l'autre, sans bloquer l'affichage.
-  for (const e of choix) {
+  // Les colonnes se remplissent par lots de trois, sans bloquer l'affichage.
+  const remplir = async (e) => {
     const calendrier = await phenoEspece(e.id);
     const bloc = $('#ph-' + e.id);
     if (bloc) bloc.innerHTML = graphePheno(calendrier);
@@ -396,7 +396,8 @@ async function dessinerComparaison() {
     cible.innerHTML = photos.length ? '' : `<div class="vide" style="padding:18px">${t('cpAucune')}</div>`;
     ajouterObs(cible, photos);
     boutonPlusPhotos(e.id, derniere.length >= CP_PAR_PAGE);
-  }
+  };
+  for (let i = 0; i < choix.length; i += 3) await Promise.all(choix.slice(i, i + 3).map(remplir));
 }
 
 function ajouterObs(cible, photos) {

@@ -756,19 +756,14 @@ async function chargerMensuel(q = etat.qualite, complet = (q === etat.qualite)) 
   const lignes = [];
   const pheno = complet ? new Map() : null;
 
-  for (let m = 1; m <= 12; m++) {
-    progression(t('mSaison', MOIS[m - 1]), (m / 12) * 100);
-    let especes = null;
+  // Les mois sont demandés par lots de trois, en parallèle : chaque mois reste une même série de
+  // requêtes, mais on n'attend plus le précédent pour lancer le suivant.
+  const porMois = async (m) => {
+    let especes = null, tronque = false, parId = null;
     try {
       if (complet) {
         const r = await chargerMois(m, q);
-        especes = r.total;
-        if (!etat.moisTronque) etat.moisTronque = new Array(12).fill(false);
-        etat.moisTronque[m - 1] = !!r.tronque;
-        r.parId.forEach((n, id) => {
-          if (!pheno.has(id)) pheno.set(id, new Array(12).fill(0));
-          pheno.get(id)[m - 1] = n;
-        });
+        especes = r.total; tronque = !!r.tronque; parId = r.parId;
       } else {
         const esp = await appel('/observations/species_counts', { ...f, month:m, per_page:1 });
         especes = esp.total_results;
@@ -779,8 +774,30 @@ async function chargerMensuel(q = etat.qualite, complet = (q === etat.qualite)) 
       if (e instanceof Annule) throw e;
       console.warn('Saisonnalité : ' + MOIS[m - 1] + ' indisponible', e);
     }
+    return { m, especes, tronque, parId };
+  };
+  const fait = [];
+  for (let debut = 1; debut <= 12; debut += 3) {
+    const lot = [];
+    for (let m = debut; m < debut + 3 && m <= 12; m++) lot.push(porMois(m));
+    const res = await Promise.all(lot);
     verifier(gen);
-    lignes.push({ mois:m, obs: parMois[m] || parMois[String(m)] || 0, especes });
+    for (const r of res) {
+      fait.push(r);
+      progression(t('mSaison', MOIS[r.m - 1]), (fait.length / 12) * 100);
+    }
+  }
+  fait.sort((a, b) => a.m - b.m);
+  for (const r of fait) {
+    if (complet && r.parId) {
+      if (!etat.moisTronque) etat.moisTronque = new Array(12).fill(false);
+      etat.moisTronque[r.m - 1] = r.tronque;
+      r.parId.forEach((n, id) => {
+        if (!pheno.has(id)) pheno.set(id, new Array(12).fill(0));
+        pheno.get(id)[r.m - 1] = n;
+      });
+    }
+    lignes.push({ mois:r.m, obs: parMois[r.m] || parMois[String(r.m)] || 0, especes:r.especes });
   }
 
   console.info('Saisonnalité (' + q + ') :',
@@ -869,12 +886,13 @@ async function chargerFenetre(q = etat.qualite) {
 
   const parId = new Map();
   let total = 0;
-  for (let page = 1; page <= 3; page++) {
-    progression(t('mFenetre'), (page / 3) * 100);
-    const d = await comptages({ ...f, week:sem, per_page:500, page }, true);
-    total = d.total_results || 0;
+  // Les trois pages partent ensemble : la troisième est le plus souvent vide, sans coût notable.
+  progression(t('mFenetre'), null);
+  const pages = await Promise.all([1, 2, 3].map(page =>
+    comptages({ ...f, week:sem, per_page:500, page }, true)));
+  for (const d of pages) {
+    total = d.total_results || total;
     (d.results || []).forEach(r => { if (r.taxon) parId.set(r.taxon.id, r.count); });
-    if ((d.results || []).length < 500 || parId.size >= total) break;
   }
   const res = { parId, total };
   etat.moisCache.set(cle, res);

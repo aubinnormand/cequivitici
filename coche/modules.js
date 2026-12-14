@@ -1175,7 +1175,13 @@ function tracerGrille(max) {
     coucheOu = null; coucheLimites = null;
     poserFond(carteOu, fondOu);
     if (vueOu) carteOu.setView(vueOu.centre, vueOu.zoom);
-    else cadrerOu();
+    else {
+      // Le conteneur peut encore être sans taille (onglet en cours d'affichage) : un cadrage fait à
+      // une taille nulle donne le mauvais zoom. On recadre donc une fois la carte mesurée.
+      carteOu.invalidateSize();
+      cadrerOu();
+      setTimeout(() => { if (carteOu && !vueOu) { carteOu.invalidateSize(); cadrerOu(); } }, 60);
+    }
     carteOu.on('moveend zoomend', () => {
       vueOu = { centre: carteOu.getCenter(), zoom: carteOu.getZoom() };
     });
