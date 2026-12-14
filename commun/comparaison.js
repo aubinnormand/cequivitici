@@ -460,11 +460,21 @@ function ouvrirLoupe(urls, index, obs) {
   $('#loupe-prec').hidden = seule;
   $('#loupe-suiv').hidden = seule;
   l.hidden = false;
+  l.classList.remove('zoom');
+  l.style.removeProperty('--zoom');
+  const bz = $('#loupe-zoom'); if (bz) bz.textContent = '+';
   // La largeur n'est connue qu'une fois la loupe affichée.
   requestAnimationFrame(() => { bande.scrollLeft = index * bande.clientWidth; });
 }
 
 function loupeDefiler(sens) {
+  // Chaque photo s'affiche à ×1 : le zoom repart à zéro à chaque changement.
+  const l = $('#loupe');
+  if (l) {
+    l.classList.remove('zoom');
+    l.style.removeProperty('--zoom');
+    const bz = $('#loupe-zoom'); if (bz) bz.textContent = '+';
+  }
   const bande = $('#loupe-bande');
   if (bande) bande.scrollBy({ left: sens * bande.clientWidth, behavior:'smooth' });
 }

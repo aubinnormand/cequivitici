@@ -16,7 +16,6 @@
    que place_id, les bornes de la zone et les filtres de qualité, et renvoie les effectifs par
    espèce. On ne rapatrie jamais les observations elles-mêmes. */
 
-const LISTE_PEREMPTION = 12 * 3600 * 1000;   // une demi-journée : une liste bouge tous les jours
 const LISTE_PAR_PAGE = 500;
 
 /* La zone d'étude seule, sans le niveau de validation ni la langue : ce qui identifie le
@@ -59,12 +58,21 @@ async function comptesEspeces(params, gen, libelle) {
   return ids;
 }
 
-/* La liste est mise en réserve comme les inventaires, dans la même base : un aller-retour
-   entre les outils, ou un simple retour sur la page, ne la redemande pas. */
+/* La liste est gardée en mémoire locale, comme les inventaires : elle ne se recharge plus à
+   chaque visite. Elle ne se met à jour que sur demande (bouton « Mettre à jour », onglet
+   Mémoire). */
 async function listeEnReserve(cle) {
   const d = await surBase('readonly', st => st.get(cle));
-  if (!d || Date.now() - d.date > LISTE_PEREMPTION) return null;
-  return d;
+  return d || null;
+}
+
+/* Mise à jour explicite : on oublie la liste du compte (monde et zone courante), puis on la
+   relit depuis iNaturalist. */
+async function miseAJourCompte(gen) {
+  await surBase('readwrite', st => st.delete(clePerso('monde')));
+  await surBase('readwrite', st => st.delete(clePerso('ici|' + cleZone())));
+  perso = null;
+  await chargerPerso(gen);
 }
 
 async function chargerPerso(gen) {

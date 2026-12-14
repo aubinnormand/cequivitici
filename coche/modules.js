@@ -11,7 +11,7 @@
 let choisies = [];
 
 let cochePage = 0;
-let cocheFiltre = 'manque';    // manque · vues · toutes
+let cocheFiltre = 'toutes';    // manque · vues · toutes (défaut : tout l'inventaire)
 /* Ce que « déjà vue » veut dire. Par défaut, n'importe où dans le monde : une espèce que tu
    as vue à l'autre bout du pays n'est plus une découverte, même si elle manque à ta liste
    locale. Choisir « ici » resserre sur la zone, et fait réapparaître comme manquantes des
@@ -75,8 +75,13 @@ function garde(id) {
   return cocheFiltre === 'vues' ? dejaVue(id) : !dejaVue(id);
 }
 
+/* La liste de Coche ne montre que les espèces (et leurs sous-espèces, variétés, formes et
+   hybrides). Les taxons de rang supérieur, observés seulement au genre ou à la famille, n'y
+   figurent pas : ils ne peuvent pas être cochés comme une espèce. */
+const RANGS_LISTE = new Set(['species', 'subspecies', 'variety', 'form', 'hybrid']);
+
 function selection() {
-  let l = etat.especes.filter(e => e.nZone > 0 && garde(e.id));
+  let l = etat.especes.filter(e => e.nZone > 0 && garde(e.id) && RANGS_LISTE.has(e.rang));
   l = l.filter(e => retenuIntro(e.id));
   /* Le mois ne s'applique qu'aux observations de la zone : l'effectif affiché devient celui
      du mois, et une espèce que personne n'y a vue à cette saison disparaît. La liste
@@ -96,6 +101,10 @@ function filtrerEtTrier(liste) {
   if (cocheTri === 'nom')
     return [...l].sort((a, b) =>
       nomCourt(a.nom, a.nomFr).localeCompare(nomCourt(b.nom, b.nomFr), langue));
+  /* Rareté : l'espèce la moins observée au monde en premier. Sans effectif mondial connu, la
+     ligne passe en fin de liste plutôt que d'être classée au hasard. */
+  if (cocheTri === 'rare')
+    return [...l].sort((a, b) => (a.nMonde || Infinity) - (b.nMonde || Infinity));
   if (cocheTri === 'resp') {
     /* La part que la zone représente dans les observations mondiales de l'espèce. Une espèce
        qui te manque et dont cette zone concentre le quart des données du monde n'est pas du
@@ -225,6 +234,7 @@ function barreOutils(n) {
       <option value="obs"${cocheTri === 'obs' ? ' selected' : ''}>${t('triObs')}</option>
       <option value="resp"${cocheTri === 'resp' ? ' selected' : ''}${
         etat.refFaite[etat.qualite] ? '' : ' disabled'}>${t('triResp')}</option>
+      <option value="rare"${cocheTri === 'rare' ? ' selected' : ''}>${t('triRare')}</option>
       <option value="nom"${cocheTri === 'nom' ? ' selected' : ''}>${t('triNom')}</option>
     </select>
     <div class="saisie" style="width:200px">
@@ -497,7 +507,7 @@ let grilleReleveePour = null;
 let grilleEchec = null;
 let grilleMois = 0;              // 0 = toute l'année, 1 à 12 = un mois
 let grilleMesure = 'compte';     // « compte » : espèces distinctes ; « resp » : score pondéré
-let carteVue = 'jamais';         // « jamais » : jamais vues · « toutes » : tout l'inventaire
+let carteVue = 'toutes';          // « jamais » : jamais vues · « toutes » : tout l'inventaire (défaut)
 let grilleEcartees = 0, grilleEchantillon = false;   // mémorisés hors du découpage mensuel
 let grilleDediee = false;        // vrai si la réserve servie vise précisément ce mois
 let grilleDate = 0;              // date de la réserve servie ; 0 si la collecte vient d'être faite
@@ -935,14 +945,13 @@ async function chargerGrille() {
 function cadrerOu(oublier) {
   if (!carteOu) return;
   if (oublier) vueOu = null;
+  // Par défaut, on cadre sur la zone d'étude. Les bornes du relevé ne servent qu'en repli.
+  const b = bornesLocales();
+  if (b) { carteOu.fitBounds(b, { padding:[18, 18] }); return; }
   if (grille) {
     const [x0, y0, x1, y1] = grille.bornes;
     carteOu.fitBounds([[y0, x0], [y1, x1]], { padding:[18, 18] });
-    return;
   }
-  // Sans relevé, on cadre sur la zone d'étude elle-même.
-  const b = bornesLocales();
-  if (b) carteOu.fitBounds(b, { padding:[18, 18] });
 }
 
 /* Le nom de la portée courante, tel qu'il s'écrit dans une phrase. */
@@ -1370,7 +1379,6 @@ async function chargerPointsEspece(id) {
 
 
 
-
 /* ---- Quand ? --------------------------------------------------------------- */
 
 /* Le meilleur moment de l'année, et ce qu'il y a à voir ce mois-ci : une seule question, donc
@@ -1762,7 +1770,7 @@ function dessinerCouverture() {
 
 let classement = null;           // { liste, total }
 let classementEnCours = false;
-const CLASSEMENT_N = 10;
+const CLASSEMENT_N = 10;  // les dix premiers, puis soi-même s'il est au-delà
 
 async function chargerClassement(gen) {
   const d = await appel('/observations/observers',
@@ -2101,6 +2109,17 @@ async function dessinerPhotos() {
    ============================================================ */
 
 module({
+  id: 'classement',
+  pret: () => !!classement,
+  /* Première tâche de fond : le classement passe avant la responsabilité et la saisonnalité.
+     Il part aussi à l'ouverture de l'onglet, mais lancerClassement ne charge qu'une fois. */
+  async fond() { await lancerClassement(); },
+  ouvrir() { dessinerClassement(); enTache(lancerClassement); },
+  vider(carton) { classement = null; $('#v-classement').innerHTML = carton; },
+  arreter() { classementEnCours = false; }
+});
+
+module({
   id: 'manquants',
   tot: true,
   pret: () => !!perso,
@@ -2160,13 +2179,16 @@ module({
   manque: () => !etat.phenologie || !fenetreRelevee(),
   /* Les effectifs mensuels : douze requêtes, qui servent à la fois à cette vue et au filtre
      de période de la planche. */
-  async fond() {
-    await chargerMensuel();
-    dessiner();
-    /* La fenêtre glissante ensuite, une requête : elle n'est pas nécessaire au graphe, mais
-       elle est le choix le plus souvent voulu. */
-    await chargerFenetre();
-    dessinerQuand();
+  /* Pas de collecte de fond : la saisonnalité (douze requêtes, puis la fenêtre glissante) ne
+     part qu'à l'ouverture de l'onglet. Le filtre de période de la planche n'a donc de données
+     qu'après cette ouverture. */
+  ouvrir() {
+    enTache(async () => {
+      await chargerMensuel();
+      dessiner();
+      await chargerFenetre();
+      dessinerQuand();
+    });
   }
 });
 
@@ -2187,14 +2209,6 @@ module({
   }
 });
 
-module({
-  id: 'classement',
-  pret: () => !!classement,
-  /* Une requête, mais l'onglet n'est pas toujours ouvert : elle attend le bouton. */
-  ouvrir() { dessinerClassement(); enTache(lancerClassement); },
-  vider(carton) { classement = null; $('#v-classement').innerHTML = carton; },
-  arreter() { classementEnCours = false; }
-});
 
 module({
   id: 'couverture',

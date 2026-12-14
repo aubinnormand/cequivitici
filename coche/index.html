@@ -112,8 +112,16 @@
     </div>
 
     <div id="memoire" hidden>
-      <div class="tit" style="margin:0 0 8px" data-t="memTitre"></div>
-      <div id="memoire-liste"></div>
+      <div class="memoire-deux">
+        <div class="colonne">
+          <div class="tit" style="margin:0 0 8px" data-t="memCompte"></div>
+          <div id="memoire-compte"></div>
+        </div>
+        <div class="colonne">
+          <div class="tit" style="margin:0 0 8px" data-t="memInventaires"></div>
+          <div id="memoire-liste"></div>
+        </div>
+      </div>
       <button class="discret" id="vider" data-t="viderMem"
         style="margin-top:12px">Vider la mémoire</button>
     </div>
@@ -162,6 +170,7 @@
 
 <script src="../commun/textes.js"></script>
 <script src="../commun/socle.js"></script>
+<script src="../commun/popup.js"></script>
 <script src="../commun/inventaire.js"></script>
 <script src="textes.js"></script>
 <script src="../commun/liste-perso.js"></script>

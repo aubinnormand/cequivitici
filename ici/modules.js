@@ -27,6 +27,25 @@ function especesVisibles() {
   return [...liste].sort((a, b) => (b.nAffiche ?? b.nZone) - (a.nAffiche ?? a.nZone));
 }
 
+/* Niveaux du regroupement par rang, du plus haut au plus bas. */
+const NIVEAUX_ARBRE = ['phylum','class','order','suborder','superfamily','family','genus','species','subspecies'];
+let arbreRang = '';   // '' = arbre complet · sinon le rang auquel les branches sont regroupées
+
+/* Les branches de l'arbre, ramenées au rang choisi : chaque nœud plus haut que ce rang
+   est traversé, chaque nœud du rang est gardé, et un nœud sans descendant à ce rang
+   (ou plus bas que lui) reste tel quel, pour qu'aucune espèce ne disparaisse. */
+function branchesAuNiveau(n, cible) {
+  const ci = NIVEAUX_ARBRE.indexOf(cible);
+  const aplatir = c => {
+    const a = etat.ancetres.get(c.id);
+    const r = NIVEAUX_ARBRE.indexOf(a ? a.rang : '');
+    if (r >= ci && r >= 0) return [c];
+    const sous = [...c.enfants.values()].flatMap(aplatir);
+    return sous.length ? sous : [c];
+  };
+  return [...n.enfants.values()].flatMap(aplatir);
+}
+
 function dessinerListe() {
   const v = $('#v-liste');
   const defil = v.querySelector('.arbre') ? v.querySelector('.arbre').scrollTop : 0;
@@ -35,7 +54,8 @@ function dessinerListe() {
     return;
   }
   const liste = especesVisibles();
-  const racines = ordonnerBranches([...etat.arbre.enfants.values()]);
+  const racines = ordonnerBranches(arbreRang
+    ? branchesAuNiveau(etat.arbre, arbreRang) : [...etat.arbre.enfants.values()]);
 
   const avert = etat.tronque
     ? `<div class="alerte">${t('tronque', nb(etat.especes.length))}</div>` : '';
@@ -47,6 +67,11 @@ function dessinerListe() {
         <option value="obs"${vue.tri==='obs'?' selected':''}>${t('triObs')}</option>
         <option value="resp"${vue.tri==='resp'?' selected':''}>${t('triResp')}</option>
         <option value="nom"${vue.tri==='nom'?' selected':''}>${t('triNom')}</option>
+      </select>
+      <select id="f-rang" aria-label="${echap(t('taxonomie'))}">
+        <option value="">${t('tout')}</option>
+        ${['class','order','family','genus'].map(r =>
+          `<option value="${r}"${arbreRang === r ? ' selected' : ''}>${echap(NOM_RANG[r] || r)}</option>`).join('')}
       </select>
       <select id="f-intro">
         <option value="tout"${vue.intro==='tout'?' selected':''}>${t('filtreIntroTout')}</option>
@@ -131,6 +156,7 @@ function brancherListe() {
     const n = $('#f-texte'); n.focus(); n.setSelectionRange(pos, pos);
   });
   $('#f-tri').addEventListener('change', e => { vue.tri = e.target.value; dessinerListe(); });
+  $('#f-rang').addEventListener('change', e => { arbreRang = e.target.value; dessinerListe(); });
 
   $('#f-mois').addEventListener('change', async e => {
     const p = +e.target.value;

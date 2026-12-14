@@ -447,12 +447,36 @@ function coinsZone(z) {
   return `${deg(z.swlat, 'N', 'S')}–${deg(z.nelat, 'N', 'S')} · ${deg(z.swlng, 'E', 'O')}–${deg(z.nelng, 'E', 'O')}`;
 }
 
+/* Colonne « Compte iNat » : la liste de l'utilisateur, gardée en mémoire, avec sa date et le bouton
+   de mise à jour. Propre à Coche (c'est là que la liste personnelle existe). */
+async function dessinerCompte() {
+  const cible = $('#memoire-compte');
+  if (!cible || typeof clePerso !== 'function') return;
+  if (!etat.pseudo || !etat.pseudo.id) { cible.innerHTML = `<div class="etat">${t('mSansCompte')}</div>`; return; }
+  const tout = (await surBase('readonly', st => st.getAll())) || [];
+  const cm = tout.find(d => d.cle === clePerso('monde'));
+  const ci = tout.find(d => d.cle === clePerso('ici|' + cleZone()));
+  cible.innerHTML = `<b>${echap(etat.pseudo.login)}</b>
+    <div class="quand">${cm ? `${nb(cm.n)} ${t('memCompteMonde')}` : t('memCompteVide')}</div>
+    <div class="quand">${ci ? `${nb(ci.n)} ${t('memCompteZone')}` : t('memCompteVide')}</div>
+    ${cm ? `<div class="quand">${t('memCompteMaj', ageTexte(cm.date))}</div>` : ''}
+    <button class="discret" id="memoire-maj" style="margin-top:8px">${t('memMaj')}</button>`;
+  cible.querySelector('#memoire-maj').addEventListener('click', async ev => {
+    ev.currentTarget.disabled = true;
+    try { await miseAJourCompte(generation); }
+    catch (e) { console.warn('Mise à jour du compte : échec', e); }
+    await dessinerCompte();
+    if (typeof redessinerTout === 'function') redessinerTout();
+  });
+}
+
 async function listerMemoire() {
   const boite = $('#memoire'), cible = $('#memoire-liste');
   if (!boite || !cible) return;
   boite.hidden = !boite.hidden;
   $('#voir-memoire').classList.toggle('ouvert', !boite.hidden);
   if (boite.hidden) return;
+  dessinerCompte();
 
   cible.innerHTML = `<div class="etat">…</div>`;
   const tout = await surBase('readonly', st => st.getAll());

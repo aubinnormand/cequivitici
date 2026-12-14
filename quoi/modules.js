@@ -20,7 +20,7 @@
 
 /* La fenêtre : quatre semaines autour d'aujourd'hui, ou un mois, ou toute l'année. C'est le
    réglage central de l'outil — la plausibilité d'un candidat n'a de sens qu'à une date. */
-let quandVoir = FENETRE;         // FENETRE, 0 pour toute l'année, ou 1 à 12
+let quandVoir = 0;               // 0 pour toute l'année (défaut), FENETRE, ou 1 à 12
 peutCharger = () => !!(etat.lieux.length || etat.taxons.length || etat.zone);
 
 /* L'effectif d'une espèce dans la période retenue. */
@@ -382,7 +382,7 @@ function poserMarqueDepart() {
    palier essayé, sans télécharger une seule observation (per_page=0). Une position floutée
    par iNaturalist ne descend pas sous 50 km : le point réel peut être à une vingtaine de
    kilomètres de celui affiché. */
-const RAYONS = [20, 50, 100, 200, 500];
+const RAYONS = [20, 50, 100, 200, 500, 1000];
 const DENSITE_OBS = 1000;
 const densites = new Map();
 
@@ -430,7 +430,7 @@ async function appliquerDepart(onglet) {
   const date = $('#do-date').value || null;
   depart.date = date;
   dateReference = date && date !== jour(new Date()) ? date : null;
-  quandVoir = filtreTempsActif ? (dernierQuand || FENETRE) : 0;
+  quandVoir = filtreTempsActif ? dernierQuand : 0;
   msg.textContent = '';
   poserMarqueDepart();
   dessinerJetons();
@@ -561,7 +561,7 @@ function nomTaxon(id) {
    l'année », pour la conserver à la prochaine application d'un départ. */
 let filtreTempsActif = true;
 let taxoToutes = false;               // planche de toutes les espèces de la branche
-let dernierQuand = FENETRE;
+let dernierQuand = 0;
 
 function barreTaxonomie(courant) {
   return `<div class="outils">
@@ -596,8 +596,8 @@ function imgTaxo(e) {
   const defaut = vignette(e);
   if (!taxoFiltre()) return { src:defaut, attr:'' };
   const u = taxoPhotos.get(clePhotos(e.id, cpAnnot, false));
-  if (u === undefined) return { src:defaut, attr:` data-tphoto="${e.id}" class="t-attente"` };
-  return u ? { src:u, attr:'' } : { src:defaut, attr:' class="t-defaut"' };
+  if (u === undefined) return { src:defaut, attr:` data-tphoto="${e.id}"` };
+  return { src:u || defaut, attr:'' };
 }
 
 async function remplirPhotosTaxo(ids) {
@@ -627,10 +627,9 @@ async function remplirPhotosTaxo(ids) {
       const u = trouves.get(id) || null;
       taxoPhotos.set(cle(id), u);
       if (annot !== cpAnnot) continue;
-      document.querySelectorAll(`#v-taxonomie img[data-tphoto="${id}"]`).forEach(img => {
-        img.classList.remove('t-attente');
+      document.querySelectorAll(`#v-taxonomie img[data-tphoto="${id}"], #v-candidats img[data-tphoto="${id}"]`).forEach(img => {
         img.removeAttribute('data-tphoto');
-        if (u) img.src = u; else img.classList.add('t-defaut');
+        if (u) img.src = u;
       });
     }
   }
@@ -812,20 +811,16 @@ filtreArbre = e => quandVoir === 0 || !periodePrete() || effectif(e) > 0;
 const selectQuand = (id = 'q-quand') => selectPeriode(id, quandVoir);
 
 function ficheCandidat(e, total) {
-  const img = vignette(e);
+  const im = imgTaxo(e);
   const part = total ? e.nAffiche / total * 100 : 0;
   return `<div class="fiche">
-    <a class="img" href="${lienTaxon(e.id, true)}" target="_blank" rel="noopener">
-      ${img ? `<img src="${echap(img)}" loading="lazy" decoding="async" alt="">` : ''}
+    <a class="img" href="${lienTaxon(e.id, true)}" target="_blank" rel="noopener" data-fiche="${e.id}" data-nom="${echap(nomCourt(e.nom, e.nomFr))}">
+      ${im.src ? `<img src="${echap(im.src)}"${im.attr} loading="lazy" decoding="async" alt="">` : ''}
       ${e.iucn ? `<span class="statut">${pastilleIUCN(e.iucn)}</span>` : ''}
     </a>
     ${boutonPanier(e.id)}
     <div class="corps">
       ${blocNoms(e.nom, e.nomFr)}
-      <div class="part" title="${echap(t('qPartTitre', nb(e.nAffiche), nomPeriode(quandVoir)))}">
-        <span class="piste"><i style="width:${Math.min(part, 100).toFixed(1)}%"></i></span>
-        <b>${part >= 1 ? Math.round(part) + ' %' : '< 1 %'}</b>
-      </div>
       <div class="geo" data-geo="${e.id}">${badgeGeo(e.id)}</div>
       <div class="bas">
         <a class="n" href="${lienINat(e.id, quandVoir > 0 ? quandVoir : 0, 'map')}"
@@ -836,6 +831,57 @@ function ficheCandidat(e, total) {
     </div>
     <div class="taxo">${lignageHTML(e)}</div>
   </div>`;
+}
+
+/* Qui identifie le plus : dans la zone, puis pour le ou les taxons choisis. Deux requêtes au
+   plus, mises en cache comme le reste ; le panneau n'est rempli qu'à l'affichage. Sert à
+   savoir qui taguer dans un commentaire. */
+function panneauIdentifieurs() {
+  return `<div class="ids" id="ids-panneau">
+    <h3 class="titre-conf">${t('idsTitre')}</h3>
+    <div class="ids-cols">
+      <div><strong>${t('idsZone')}</strong><ol class="ids-liste" id="ids-zone"></ol></div>
+      ${etat.panier.length ? `<div><strong>${t('idsTaxon')}</strong><ol class="ids-liste" id="ids-taxon"></ol></div>` : ''}
+    </div>
+  </div>`;
+}
+
+async function remplirIdentifieurs() {
+  const panneau = $('#ids-panneau');
+  if (!panneau) return;
+  const gen = generation;
+  // Toutes les espèces de l'inventaire : la zone, sans restriction de taxon.
+  const zone = filtres(true);
+  delete zone.taxon_id;
+
+  const charger = async (params, el) => {
+    if (!el) return;
+    let lignes;
+    try {
+      // Endpoint des identifications (et non des observations) : identifieurs classés par nombre.
+      const d = await appel('/identifications/identifiers',
+        { ...params, own_observation:'false', per_page:8 }, false, true);
+      lignes = (d.results || []).filter(r => r.user && r.user.login).slice(0, 8).map(r =>
+        `<li><a href="https://www.inaturalist.org/people/${r.user.id}" target="_blank" rel="noopener">${echap(r.user.login)}</a>
+          · ${nb(r.count || 0)} <button class="discret" data-copier="@${echap(r.user.login)}">${t('idsCopier')}${echap(r.user.login)}</button></li>`).join('');
+    } catch (e) {
+      console.warn('Identifieurs : échec de la requête', e);
+      lignes = '';
+    }
+    if (gen !== generation || !el.isConnected) return;
+    el.innerHTML = lignes || `<li>${t('idsVide')}</li>`;
+  };
+  await charger(zone, $('#ids-zone'));
+  // Sélection seulement : les espèces retenues dans la comparaison (panier).
+  if (etat.panier.length) await charger({ ...zone, taxon_id:etat.panier.join(',') }, $('#ids-taxon'));
+
+  // Copie de « @identifiant » : un clic, le texte prêt à coller dans un commentaire.
+  panneau.addEventListener('click', async ev => {
+    const b = ev.target.closest('[data-copier]');
+    if (!b) return;
+    try { await navigator.clipboard.writeText(b.dataset.copier); b.textContent = t('idsCopie'); }
+    catch (e) { /* presse-papiers refusé : rien à afficher de plus */ }
+  });
 }
 
 function dessinerCandidats() {
@@ -868,6 +914,14 @@ function dessinerCandidats() {
   brancherCandidats();
   brancherArbre('#v-candidats', dessinerCandidats);
   brancherLignage('#v-candidats');
+  remplirPhotosTaxo(liste.slice(0, 240).map(e => e.id));
+  const idV = taxonVocabulaire(null);
+  if (!vocabulaires.has(idV || 0)) {
+    chargerVocabulaire(idV ? { id:idV, anc:(liste[0] && liste[0].anc) || [] } : null).then(voc => {
+      const sel = $('#c-annot');
+      if (sel) sel.innerHTML = `<option value=""${cpAnnot ? '' : ' selected'}>${t('cpToutes')}</option>${optionsAnnotations(voc)}`;
+    });
+  }
   const p = v.querySelector('.arbre');
   if (p) p.scrollTop = defil;
   /* Au point, toutes les espèces affichées sont sondées : c'est ce qui permet de filtrer. */
@@ -883,6 +937,9 @@ function barreCandidats(n) {
       <option value="tout"${vue.intro === 'tout' ? ' selected' : ''}>${t('filtreIntroTout')}</option>
       <option value="sans"${vue.intro === 'sans' ? ' selected' : ''}>${t('filtreIntroSans')}</option>
       <option value="seul"${vue.intro === 'seul' ? ' selected' : ''}>${t('filtreIntroSeul')}</option>
+    </select>
+    <select id="c-annot" aria-label="${echap(t('taPhotos'))}">
+      <option value=""${cpAnnot ? '' : ' selected'}>${t('cpToutes')}</option>${optionsAnnotations(vocabulaires.get(taxonVocabulaire(null) || 0))}
     </select>
     <div class="saisie" style="width:200px">
       <input type="text" id="q-rech" value="${echap(vue.texte)}" placeholder="${echap(t('phRech'))}">
@@ -928,6 +985,7 @@ function brancherCandidats() {
   const b = (sel, ev, fn) => { const e = $(sel); if (e) e.addEventListener(ev, fn); };
   b('#q-quand', 'change', e => changerQuand(+e.target.value));
   b('#q-geo', 'change', e => { vueGeo = e.target.value; dessinerCandidats(); });
+  b('#c-annot', 'change', e => { cpAnnot = e.target.value; dessinerCandidats(); });
   b('#q-intro', 'change', e => {
     vue.intro = e.target.value;
     construireArbre();
@@ -1005,15 +1063,14 @@ function accord(id) {
 function badgeAccord(id) {
   const a = accord(id);
   if (!a) return '';
-  const titre = t('acTitre', nomPeriode(quandVoir), nb(a.n), nb(a.total),
-    a.part >= 0.01 ? Math.round(a.part * 100) : '< 1');
+  const titre = t('acTitre', nomPeriode(quandVoir), nb(a.n), nb(a.total));
   return `<span class="accord ${a.classe}" title="${echap(titre)}">${t(a.cle, nb(a.n))}</span>`;
 }
 
 function badgePic(id) {
   const p = picLocal(id);
   if (!p) return '';
-  return `<span class="pic">${t('cfPic', capitaliser(MOIS[p.mois]), Math.round(p.part * 100))}</span>`;
+  return `<span class="pic">${t('cfPic', capitaliser(MOIS[p.mois]))}</span>`;
 }
 
 /* ---- Confusions ----------------------------------------------------------- */
@@ -2048,6 +2105,25 @@ module({
   vider(carton) { taxoNoeud = null; $('#v-taxonomie').innerHTML = carton; }
 });
 
+/* Onglet Identifieurs : les plus gros identifieurs de l'inventaire chargé, puis, si des taxons
+   sont choisis, ceux de ces seuls taxons. Rendu à l'ouverture de l'onglet. */
+function dessinerIdentifieurs() {
+  const v = $('#v-identifieurs');
+  if (!v) return;
+  if (!etat.especes.length) {
+    v.innerHTML = `<div class="vide"><strong>${t('rienCharge')}</strong></div>`;
+    return;
+  }
+  v.innerHTML = panneauIdentifieurs();
+  remplirIdentifieurs();
+}
+
+module({
+  id: 'identifieurs',
+  ouvrir: dessinerIdentifieurs,
+  vider(carton) { $('#v-identifieurs').innerHTML = carton; }
+});
+
 module({
   id: 'confusions',
   /* Pas de « dessiner » : chaque espèce du panier coûte une requête, et l'on n'ouvre pas cet
@@ -2106,6 +2182,24 @@ demarrer([
     });
     $('#loupe-prec').addEventListener('click', () => loupeDefiler(-1));
     $('#loupe-suiv').addEventListener('click', () => loupeDefiler(1));
+    const regleZoom = z => {
+      z = Math.min(4, Math.max(1, z));
+      l.style.setProperty('--zoom', z);
+      l.classList.toggle('zoom', z > 1);
+      $('#loupe-zoom').textContent = z > 1 ? '−' : '+';
+      return z;
+    };
+    $('#loupe-zoom').addEventListener('click', () => {
+      const actuel = +(getComputedStyle(l).getPropertyValue('--zoom') || 1);
+      regleZoom(actuel > 1 ? 1 : 2);
+    });
+    // Molette sur la photo : zoom progressif (×1 à ×4), sans fermer la loupe.
+    l.addEventListener('wheel', ev => {
+      if (l.hidden || ev.target.closest('.fleche')) return;
+      ev.preventDefault();
+      const actuel = +(getComputedStyle(l).getPropertyValue('--zoom') || 1);
+      regleZoom(actuel * (ev.deltaY < 0 ? 1.25 : 0.8));
+    }, { passive:false });
     document.addEventListener('keydown', ev => {
       if (l.hidden) return;
       if (ev.key === 'Escape') l.hidden = true;

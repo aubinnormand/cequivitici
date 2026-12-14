@@ -105,6 +105,7 @@
             <option value="100">100 km</option>
             <option value="200">200 km</option>
             <option value="500">500 km</option>
+            <option value="1000">1000 km</option>
           </select>
           <button class="primaire" id="do-appliquer" data-t="doAppliquer">Utiliser</button>
         </div>
@@ -159,6 +160,7 @@
     <button data-vue="confusions" data-t="oConfusions">Confusions</button>
     <button data-vue="criteres" data-t="oCriteres">Critères</button>
     <button data-vue="repartition" data-t="oRepartition">Répartition</button>
+    <button data-vue="identifieurs" data-t="oIdentifieurs">Identifieurs</button>
     <button data-vue="bilan" data-t="oBilan">Bilan</button>
   </nav>
 
@@ -168,6 +170,10 @@
 
   <section class="vue" id="v-taxonomie">
     <div class="vide"><strong data-t="rienCharge"></strong><span data-t="videTaxonomie"></span></div>
+  </section>
+
+  <section class="vue" id="v-identifieurs">
+    <div class="vide"><strong data-t="rienCharge"></strong></div>
   </section>
 
   <section class="vue" id="v-comparaison">
@@ -196,6 +202,7 @@
     <button class="fleche" id="loupe-prec" aria-label="←">‹</button>
     <div id="loupe-bande"></div>
     <button class="fleche" id="loupe-suiv" aria-label="→">›</button>
+    <button class="fleche" id="loupe-zoom" aria-label="+">+</button>
     <a id="loupe-lien" target="_blank" rel="noopener"></a>
   </div>
 
@@ -207,6 +214,7 @@
 
 <script src="../commun/textes.js"></script>
 <script src="../commun/socle.js"></script>
+<script src="../commun/popup.js"></script>
 <script src="../commun/inventaire.js"></script>
 <script src="textes.js"></script>
 <script src="../commun/comparaison.js"></script>

@@ -124,6 +124,7 @@ Object.entries({
   gEnMemoire:{fr:"● en mémoire · {0}", en:"● from memory · {0}", es:"● en memoria · {0}", it:"● in memoria · {0}", de:"● gespeichert · {0}", pt:"● em memória · {0}"},
   gPeriode:{fr:"Période", en:"Period", es:"Periodo", it:"Periodo", de:"Zeitraum", pt:"Período"},
   gVueJamais:{fr:"Jamais vues", en:"Never seen", es:"Nunca vistas", it:"Mai viste", de:"Nie gesehen", pt:"Nunca vistas"},
+  triRare:{fr:"Plus rares dans le monde", en:"Rarest worldwide", es:"Más raras en el mundo", it:"Più rare nel mondo", de:"Weltweit seltenste", pt:"Mais raras no mundo"},
   gVueToutes:{fr:"Toutes les espèces", en:"All species", es:"Todas las especies", it:"Tutte le specie", de:"Alle Arten", pt:"Todas as espécies"},
   gEnReserve:{fr:"Déjà collecté", en:"Already collected", es:"Ya recogido", it:"Già raccolto", de:"Bereits erhoben", pt:"Já recolhido"},
   gAucuneReserve:{

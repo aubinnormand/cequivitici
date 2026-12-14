@@ -160,6 +160,10 @@ select{padding:8px 10px; border:1px solid var(--trait); border-radius:var(--r); 
   width:38px; height:38px; border-radius:50%; font-size:22px; line-height:1; padding:0}
 #loupe-prec{left:16px} #loupe-suiv{right:16px}
 #loupe .fleche[hidden]{display:none !important}
+/* Zoom × 2 : l'image prend le double de la largeur de la bande, qui défile dans les deux sens. */
+#loupe-zoom{top:16px; right:16px; transform:none; font-size:20px}
+#loupe.zoom #loupe-bande{overflow:auto; scroll-snap-type:none; height:82vh; align-items:flex-start}
+#loupe.zoom #loupe-bande img{flex:0 0 calc(var(--zoom,1) * 100%); width:calc(var(--zoom,1) * 100%); max-height:none; object-fit:contain}
 #loupe a{color:#fff; font-size:13px; border-bottom:1px dotted rgba(255,255,255,.6);
   text-decoration:none}
 .colonne .actions{display:flex; gap:3px; flex:none}
@@ -1031,8 +1035,6 @@ header.accueil .sub{font-size:17px; max-width:62ch; margin-top:16px}
 .cp-plus:empty{display:none}
 .note-id.aide{border-left:3px solid var(--ocre); background:color-mix(in srgb, var(--ocre) 6%, var(--carte))}
 .note-id .cite.aide{color:var(--ocre)}
-img.t-attente{opacity:.55}
-img.t-defaut{opacity:.4; filter:grayscale(.6)}
 .t-nom .accord{align-self:flex-start}
 .cr-recherche{margin:0 0 12px}
 .cr-recherche input[type="search"]{flex:1 1 320px; max-width:480px}
@@ -1052,3 +1054,40 @@ img.t-defaut{opacity:.4; filter:grayscale(.6)}
 .jeton-bio:hover{border-color:var(--vert)}
 .jeton-bio.actif{background:var(--encre); color:#F4F6F1; border-color:var(--encre)}
 .jeton-bio b{font-family:'IBM Plex Mono',monospace; font-size:11px; font-weight:500; opacity:.75}
+
+/* Qui identifie le plus (onglet Candidats) */
+.ids{margin:14px 0}
+.ids-cols{display:flex;gap:28px;flex-wrap:wrap}
+.ids-liste{list-style:none;padding:0;margin:6px 0 0}
+.ids-liste li{margin:3px 0}
+
+/* Fiche d'espèce en superposition (commun/popup.js) */
+.fiche-fond{position:fixed; inset:0; background:rgba(20,35,28,.55); display:flex; align-items:center; justify-content:center; z-index:2000; padding:16px}
+.fiche-fond[hidden]{display:none}
+.fiche-boite{background:#E9EDE5; color:#14231C; width:100%; max-width:760px; max-height:90vh; overflow:auto; border-radius:12px; padding:22px; position:relative}
+.fiche-fermer{position:absolute; top:8px; right:12px; font-size:26px; line-height:1; background:none; border:0; cursor:pointer; color:inherit}
+.fiche-titre{margin:0 190px 4px 0; font-size:22px}
+/* Lien vers iNaturalist : en haut à droite, dans un cadre blanc à bordure verte */
+.fiche-boite .fiche-lien{position:absolute; top:12px; right:52px; background:#fff; border:2px solid #3F6B57; border-radius:6px; padding:4px 10px; color:#14231C; text-decoration:none; font-size:13px; white-space:nowrap}
+.fiche-boite .fiche-lien:hover{background:#f3f7f2}
+.fiche-photos{display:grid; grid-template-columns:repeat(auto-fill, minmax(160px, 1fr)); gap:12px; margin-top:14px}
+.fiche-photos figure{margin:0}
+.fiche-photos img{width:100%; aspect-ratio:1 / 1; object-fit:cover; border-radius:8px; display:block}
+.fiche-photos figcaption{font-size:11px; opacity:.7; margin-top:4px}
+
+.fiche-compte{font-size:14px; opacity:.85; margin:0 0 6px}
+.fiche-sous{font-size:15px; margin:18px 0 6px}
+.fiche-barres{display:grid; grid-template-columns:repeat(12, 1fr); gap:4px; height:90px; align-items:end}
+.fiche-barre{display:flex; flex-direction:column; justify-content:flex-end; height:100%}
+.fiche-barre i{display:block; background:#3F6B57; border-radius:3px 3px 0 0; min-height:2px}
+.fiche-barre span{font-size:10px; text-align:center; opacity:.7}
+.fiche-carte{height:260px; border-radius:8px; overflow:hidden; background:#d8ded5}
+
+.fiche-ss{list-style:none; padding:0; margin:0}
+.fiche-ss li{padding:6px 0; border-bottom:1px solid rgba(20,35,28,.12)}
+.fiche-ss i{opacity:.75; margin-left:4px}
+.fiche-ss-n{display:block; font-size:12px; opacity:.75}
+
+/* Onglet Mémoire de Coche : compte iNat et inventaires côte à côte */
+.memoire-deux{display:grid; grid-template-columns:1fr 1fr; gap:22px; align-items:start}
+@media (max-width:700px){ .memoire-deux{grid-template-columns:1fr} }
