@@ -28,10 +28,13 @@ async function photosFiche(id) {
   p.quality_grade = paramQualite(etat.qualite);
   const d = await appel('/observations', p, false, true);
   const vues = new Set(), liste = [], points = [];
-  let nom = '';
+  let nom = '', nomFr = '';
   for (const o of d.results || []) {
-    // Le nom n'est repris que de l'observation de l'espèce elle-même, pas d'un taxon plus fin.
-    if (!nom && o.taxon && o.taxon.id === id) nom = o.taxon.name || '';
+    // Les noms ne sont repris que de l'observation de l'espèce elle-même, pas d'un taxon plus fin.
+    if (o.taxon && o.taxon.id === id) {
+      if (!nom) nom = o.taxon.name || '';
+      if (!nomFr) nomFr = o.taxon.preferred_common_name || '';
+    }
     const pos = positionObs(o);
     if (pos) points.push(pos);
     const ph = (o.photos || [])[0];
@@ -39,9 +42,9 @@ async function photosFiche(id) {
     const url = ph.medium_url || String(ph.url || '').replace('/square.', '/medium.');
     if (!url || vues.has(url)) continue;
     vues.add(url);
-    liste.push({ url, credit: ph.attribution || '' });
+    liste.push({ url, lien: `https://www.inaturalist.org/observations/${o.id}` });
   }
-  const r = { photos: liste, nom, points };
+  const r = { photos: liste, nom, nomFr, points };
   FICHE_CACHE.set(cle, r);
   return r;
 }
@@ -140,6 +143,12 @@ function dessinerSousEspeces(liste) {
     </li>`).join('')}</ul>`;
 }
 
+/* Titre de la fiche : nom scientifique, nom vernaculaire à côté. */
+function setTitre(sci, vern) {
+  $('#fiche-titre').innerHTML = `<em>${echap(sci)}</em>` +
+    (vern ? ` <span class="fiche-vern">${echap(capitaliser(vern))}</span>` : '');
+}
+
 function creerFiche() {
   if ($('#fiche')) return;
   const f = document.createElement('div');
@@ -150,9 +159,9 @@ function creerFiche() {
     <button class="fiche-fermer" id="fiche-fermer" aria-label="${echap(t('ficheFermer'))}">×</button>
     <a class="fiche-lien" id="fiche-lien" target="_blank" rel="noopener"></a>
     <h2 id="fiche-titre" class="fiche-titre"></h2>
+    <div class="fiche-compte" id="fiche-compte"></div>
     <div class="fiche-uicn" id="fiche-uicn"></div>
     <div class="fiche-photos" id="fiche-photos"></div>
-    <div class="fiche-compte" id="fiche-compte"></div>
     <h3 class="fiche-sous">${echap(t('ficheMois'))}</h3>
     <div class="fiche-mois" id="fiche-mois"></div>
     <h3 class="fiche-sous">${echap(t('ficheCarte'))}</h3>
@@ -235,7 +244,7 @@ async function ouvrirFiche(id, nom) {
   if (ficheCarte) { ficheCarte.remove(); ficheCarte = null; }
   // Même nom que dans l'inventaire (selon vos réglages d'affichage), sinon celui transmis par le lien.
   const local = etat.especes.find(e => e.id === id);
-  $('#fiche-titre').textContent = (local ? nomCourt(local.nom, local.nomFr) : '') || nom || '';
+  setTitre((local ? local.nom : '') || nom || '', local ? local.nomFr : '');
   $('#fiche-lien').href = `https://www.inaturalist.org/taxa/${id}`;
   $('#fiche-lien').textContent = t('ficheVoirINat');
   $('#fiche-compte').textContent = '';
@@ -251,10 +260,10 @@ async function ouvrirFiche(id, nom) {
   const pret = (fn) => (cas) => { if (ficheCourante === id) fn(cas); };
 
   photosFiche(id).then(pret(d => {
-    if (!$('#fiche-titre').textContent && d.nom) $('#fiche-titre').textContent = d.nom;
+    if (!local) setTitre(nom || d.nom || '', d.nomFr || '');
     recadrerFiche(d.points);
     $('#fiche-photos').innerHTML = d.photos.length
-      ? d.photos.map(p => `<figure><img src="${echap(p.url)}" loading="lazy" decoding="async" alt=""><figcaption>${echap(p.credit)}</figcaption></figure>`).join('')
+      ? d.photos.map(p => `<a class="fiche-photo" href="${echap(p.lien)}" target="_blank" rel="noopener" title="Voir l'observation sur iNaturalist"><img src="${echap(p.url)}" loading="lazy" decoding="async" alt=""></a>`).join('')
       : `<p>${echap(t('ficheAucune'))}</p>`;
   })).catch(() => { if (ficheCourante === id) $('#fiche-photos').innerHTML = `<p>${echap(t('ficheAucune'))}</p>`; });
 

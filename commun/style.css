@@ -1223,3 +1223,7 @@ nav.onglets{margin-top:20px}
 /* Écart vertical entre le cadre de chargement et le paramétrage du Quiz */
 #v-quiz{margin-top:20px}
 .quiz-nav-haut{margin:0 0 18px}
+.fiche-vern{font-size:16px; font-weight:400; opacity:.75; margin-left:6px}
+.fiche-photos a.fiche-photo{display:block}
+.fiche-photos a.fiche-photo img{width:100%; aspect-ratio:1 / 1; object-fit:cover; border-radius:8px; display:block; transition:opacity .15s}
+.fiche-photos a.fiche-photo:hover img{opacity:.85}

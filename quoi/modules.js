@@ -822,7 +822,7 @@ function ficheCandidat(e, total) {
   const im = imgTaxo(e);
   const part = total ? e.nAffiche / total * 100 : 0;
   return `<div class="fiche">
-    <a class="img" href="${lienTaxon(e.id, true)}" target="_blank" rel="noopener" data-fiche="${e.id}" data-nom="${echap(nomCourt(e.nom, e.nomFr))}">
+    <a class="img" href="${lienTaxon(e.id, true)}" target="_blank" rel="noopener" data-fiche="${e.id}" data-nom="${echap(e.nom)}">
       ${im.src ? `<img src="${echap(im.src)}"${im.attr} loading="lazy" decoding="async" alt="">` : ''}
       ${e.iucn ? `<span class="statut">${pastilleIUCN(e.iucn)}</span>` : ''}
     </a>
