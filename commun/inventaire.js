@@ -178,7 +178,7 @@ async function chargerEspeces() {
         if (!e) {
           const cs = t.conservation_status || (t.conservation_statuses || [])[0] || null;
           e = {
-            id:t.id, nom:t.name, nomFr:t.preferred_common_name || '', rang:t.rank,
+            id:t.id, nom:t.name, nomFr:capitaliser(t.preferred_common_name || ''), rang:t.rank,
             photo: ph ? (ph.medium_url || String(ph.url || '').replace('/square.', '/medium.')) : null,
             photoPetite: ph ? (ph.square_url || ph.url || ph.medium_url) : null,
             credit: ph ? (ph.attribution || '') : '',
@@ -197,7 +197,9 @@ async function chargerEspeces() {
       page++;
     }
   }
-  etat.especes = [...parId.values()];
+  // Hybrides (rang hybride, ou « x » dans le nom) : exclus de l'inventaire, donc aussi du quiz.
+  const estHybride = e => e.rang === 'hybrid' || /(^|\s)[x×](\s|$)/.test(e.nom || '');
+  etat.especes = [...parId.values()].filter(e => !estHybride(e));
   const rangs = {};
   etat.especes.forEach(e => { rangs[e.rang || '?'] = (rangs[e.rang || '?'] || 0) + 1; });
   console.info('Rangs renvoyés par l\'API :', rangs);
@@ -273,7 +275,7 @@ async function chargerAncetres() {
       verifier(gen);
       if (rendus === null) { large = false; taille = 30; continue; }
       rendus.forEach(t => etat.ancetres.set(t.id,
-        { nom:t.name, nomFr:t.preferred_common_name || '', rang:t.rang || t.rank }));
+        { nom:t.name, nomFr:capitaliser(t.preferred_common_name || ''), rang:t.rang || t.rank }));
       // Réponse tronquée : on repasse sur le même segment en plus petits lots.
       if (rendus.length < lot.length && taille > 10) { large = false; taille = 10; continue; }
     } catch (e) {

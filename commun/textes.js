@@ -16,6 +16,7 @@ const TEXTES = {
     phLieu: "Costa Rica, Vosges, Cévennes…",
     phTaxon: "Oiseaux, Papillons, Orchidées…",
     charger: "Charger l'inventaire",
+    invCharge:{fr:"Inventaire chargé",en:"Inventory loaded",es:"Inventario cargado",it:"Inventario caricato",de:"Bestand geladen",pt:"Inventário carregado"},
     valid: "Observations validées",
     toutesObs: "Toutes les observations",
     nomsCom: "Noms vernaculaires",
@@ -819,6 +820,9 @@ Object.entries({
   ficheSsMonde:{fr:"monde",en:"world",es:"mundo",it:"mondo",de:"weltweit",pt:"mundo"},
   ficheSsZone:{fr:"zone",en:"area",es:"zona",it:"zona",de:"Gebiet",pt:"zona"},
   ficheSsp:{fr:"ssp.",en:"ssp.",es:"ssp.",it:"ssp.",de:"ssp.",pt:"ssp."},
+  ficheResp:{fr:"responsabilité",en:"responsibility",es:"responsabilidad",it:"responsabilità",de:"Verantwortung",pt:"responsabilidade"},
+  outilQuiz:{fr:"Quiz",en:"Quiz",es:"Quiz",it:"Quiz",de:"Quiz",pt:"Quiz"},
+  descQuiz:{fr:"Reconnais les espèces de ton territoire : photos, indices, et un score pour suivre tes progrès.",en:"Recognise the species of your area: photos, hints, and a score to track your progress.",es:"Reconoce las especies de tu territorio: fotos, pistas y una puntuación para seguir tu progreso.",it:"Riconosci le specie del tuo territorio: foto, indizi e un punteggio per seguire i progressi.",de:"Erkenne die Arten deines Gebiets: Fotos, Hinweise und eine Punktzahl für deinen Fortschritt.",pt:"Reconheça as espécies do seu território: fotos, pistas e uma pontuação para acompanhar o progresso."},
   memCompte:{fr:"Compte iNat",en:"iNat account",es:"Cuenta iNat",it:"Account iNat",de:"iNat-Konto",pt:"Conta iNat"},
   memInventaires:{fr:"Inventaires",en:"Inventories",es:"Inventarios",it:"Inventari",de:"Bestandsaufnahmen",pt:"Inventários"},
   memMaj:{fr:"Mettre à jour",en:"Update",es:"Actualizar",it:"Aggiorna",de:"Aktualisieren",pt:"Atualizar"},
@@ -826,6 +830,7 @@ Object.entries({
   memCompteZone:{fr:"espèces vues dans la zone",en:"species seen in the area",es:"especies vistas en la zona",it:"specie viste nella zona",de:"im Gebiet gesehene Arten",pt:"espécies vistas na zona"},
   memCompteVide:{fr:"Pas encore chargé",en:"Not loaded yet",es:"Aún no cargado",it:"Non ancora caricato",de:"Noch nicht geladen",pt:"Ainda não carregado"},
   memCompteMaj:{fr:"Mis à jour {0}",en:"Updated {0}",es:"Actualizado {0}",it:"Aggiornato {0}",de:"Aktualisiert {0}",pt:"Atualizado {0}"},
+  inclNonVerif:{fr:"Inclure les observations non vérifiées",en:"Include unverified observations",es:"Incluir las observaciones no verificadas",it:"Includi le osservazioni non verificate",de:"Nicht überprüfte Beobachtungen einbeziehen",pt:"Incluir observações não verificadas"},
 }).forEach(([k, v]) => { for (const l in v) TEXTES[l][k] = v[l]; });
 
 const LANGUES = { fr:'Français', en:'English', es:'Español', pt:'Português', it:'Italiano', de:'Deutsch' };

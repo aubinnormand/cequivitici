@@ -20,6 +20,7 @@
       <a class="o-ici" href="../ici/" data-garder-etat><i></i><span data-t="outilIci">Exploration</span></a>
       <span class="actif o-quoi" aria-current="page"><i></i><span data-t="outilQuoi">Identification</span></span>
       <a class="o-coche" href="../coche/" data-garder-etat><i></i><span data-t="outilCoche">Coche</span></a>
+      <a class="o-quiz" href="../quiz/" data-garder-etat><i></i><span data-t="outilQuiz">Quiz</span></a>
     </div>
   </div>
 </nav>
@@ -44,9 +45,23 @@
         <label class="tit" for="q-taxon" data-t="groupes">Groupes</label>
         <div class="saisie">
           <input type="text" id="q-taxon" data-tp="phTaxon" autocomplete="off">
+          <button id="ouvrir-groupes" class="icone" type="button" aria-label="Groupes suggérés" title="Groupes suggérés">
+            <svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true"><rect x="2.5" y="2.5" width="6" height="6" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="11.5" y="2.5" width="6" height="6" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="2.5" y="11.5" width="6" height="6" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="11.5" y="11.5" width="6" height="6" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+          </button>
           <div class="propositions" id="p-taxon"></div>
         </div>
         <div class="jetons" id="j-taxon"></div>
+        <div class="jetons" id="j-projet"></div>
+        <div id="selecteur-groupes" class="groupes-panneau" hidden>
+          <div class="groupes" id="groupes-liste"></div>
+          <div class="projet-bloc">
+            <label class="tit" for="q-projet">Projet</label>
+            <div class="saisie">
+              <input type="text" id="q-projet" autocomplete="off" placeholder="Nom du projet">
+              <div class="propositions" id="p-projet"></div>
+            </div>
+          </div>
+        </div>
       </div>
       <div>
         <label class="tit" for="q-lieu" data-t="lieux">Lieux</label>
@@ -63,7 +78,7 @@
           <div class="propositions" id="p-lieu"></div>
         </div>
         <div class="jetons" id="j-lieu"></div>
-        <div id="selecteur" hidden>
+        <div id="selecteur" class="groupes-panneau" hidden>
           <div class="outils" style="margin:10px 0 8px">
             <button class="discret" id="ma-position" data-t="maPosition">Ma position</button>
             <button class="discret" id="zone-vue" data-t="zoneVue">Utiliser cette vue</button>
@@ -118,10 +133,7 @@
     <div class="barre-actions">
       <!-- Le niveau précède le bouton : il détermine l'inventaire à charger, il n'est plus
            un filtre d'affichage appliqué après coup. -->
-      <select id="f-qualite" aria-label="Niveau de validation des observations">
-        <option value="research" data-t="valid">Observations validées</option>
-        <option value="toutes" data-t="toutesObs">Toutes les observations</option>
-      </select>
+      <label class="case-verif"><input type="checkbox" id="f-qualite"> <span data-t="inclNonVerif">Inclure les observations non vérifiées</span></label>
       <button class="primaire" id="lancer" data-t="charger">Charger</button>
       <select id="f-nommage" aria-label="Nomenclature affichée">
         <option value="sci" data-t="nomsSci" selected>Noms scientifiques</option>

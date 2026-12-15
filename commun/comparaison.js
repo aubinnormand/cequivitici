@@ -205,7 +205,7 @@ async function photosEspece(id, page = 1) {
   /* Toujours en qualité recherche : une photo mal déterminée n'aide pas à comparer.
      On ne desserre que si la sélection est trop pauvre pour donner trois images. */
   const p = { taxon_id:id, photos:'true', captive:'false', verifiable:'true',
-              quality_grade:'research', order_by:'observed_on', order:'desc',
+              quality_grade:paramQualite(etat.qualite), order_by:'observed_on', order:'desc',
               per_page:CP_PAR_PAGE, page, locale:langue };
   if (cpLocal) {
     if (etat.lieux.length) p.place_id = etat.lieux.map(l => l.id).join(',');
@@ -264,7 +264,7 @@ async function phenoEspece(id) {
   let v = null;
   try {
     const base = cpLocal ? filtres() : { captive:'false', verifiable:'true', locale:langue };
-    if (!cpLocal && etat.qualite === 'research') base.quality_grade = 'research';
+    base.quality_grade = paramQualite(etat.qualite);
     const d = await appel('/observations/histogram',
       { ...base, taxon_id:id, date_field:'observed', interval:'month_of_year' }, false, true);
     const r = (d.results && d.results.month_of_year) || {};

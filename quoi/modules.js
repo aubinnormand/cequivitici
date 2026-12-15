@@ -21,7 +21,7 @@
 /* La fenêtre : quatre semaines autour d'aujourd'hui, ou un mois, ou toute l'année. C'est le
    réglage central de l'outil — la plausibilité d'un candidat n'a de sens qu'à une date. */
 let quandVoir = 0;               // 0 pour toute l'année (défaut), FENETRE, ou 1 à 12
-peutCharger = () => !!(etat.lieux.length || etat.taxons.length || etat.zone);
+peutCharger = () => !!(etat.lieux.length || etat.taxons.length || etat.zone || etat.projets.length);
 
 /* L'effectif d'une espèce dans la période retenue. */
 function effectif(e) {
@@ -399,7 +399,7 @@ async function rayonAuto(point, taxons, floute) {
     if (r < min) continue;
     try {
       const p = { lat:point[0], lng:point[1], radius:r, captive:'false', verifiable:'true', per_page:0 };
-      if (etat.qualite === 'research') p.quality_grade = 'research';
+      p.quality_grade = paramQualite(etat.qualite);
       if (ids) p.taxon_id = ids;
       const d = await appelDirect('/observations', p);
       if ((d.total_results || 0) >= DENSITE_OBS) { choisi = r; break; }
@@ -611,7 +611,7 @@ async function remplirPhotosTaxo(ids) {
   const unLot = async (lot) => {
     const p = { taxon_id:lot.join(','), photos:'true', captive:'false', verifiable:'true',
                 per_page:50, order_by:'votes', locale:langue };
-    if (qualite === 'research') p.quality_grade = 'research';
+    p.quality_grade = paramQualite(qualite);
     if (annot) { const [terme, valeur] = annot.split(':'); p.term_id = terme; p.term_value_id = valeur; }
     const trouves = new Map();
     try {
@@ -801,7 +801,7 @@ const planifierCandidats = () => {
 };
 
 function candidats() {
-  let l = etat.especes.filter(e => e.nZone > 0);
+  let l = sansAbsorbes(etat.especes.filter(e => e.nZone > 0));
   if (auPoint() && vueGeo === 'attendues') l = l.filter(e => geoConnu.get(e.id) !== 'non');
   if (vue.intro !== 'tout')
     l = l.filter(e => estIntroduite(e.id) === (vue.intro === 'seul'));
@@ -880,8 +880,9 @@ async function remplirIdentifieurs() {
     el.innerHTML = lignes || `<li>${t('idsVide')}</li>`;
   };
   await charger(zone, $('#ids-zone'));
-  // Sélection seulement : les espèces retenues dans la comparaison (panier).
-  if (etat.panier.length) await charger({ ...zone, taxon_id:etat.panier.join(',') }, $('#ids-taxon'));
+  // Sélection seulement : cumul des identifications des espèces retenues, partout dans le monde
+  // (sans restriction de zone), puisque la sélection n'est pas liée au lieu.
+  if (etat.panier.length) await charger({ taxon_id:etat.panier.join(',') }, $('#ids-taxon'));
 
   // Copie de « @identifiant » : un clic, le texte prêt à coller dans un commentaire.
   panneau.addEventListener('click', async ev => {
@@ -1662,7 +1663,7 @@ function urlCouche(couche, id) {
   const base = `${TUILES_INAT}/${couche === 'attendue' ? 'geomodel' : 'grid'}`;
   if (couche === 'attendue') return `${base}/${id}/{z}/{x}/{y}.png?thresholded=true`;
   const f = { taxon_id:id, verifiable:'true', captive:'false' };
-  if (etat.qualite === 'research') f.quality_grade = 'research';
+  f.quality_grade = paramQualite(etat.qualite);
   return `${base}/{z}/{x}/{y}.png?${new URLSearchParams(f)}`;
 }
 

@@ -25,7 +25,7 @@ async function photosFiche(id) {
   // 30 observations par requête : les photos en prennent quatre, les positions servent à cadrer la carte.
   const p = { taxon_id:id, photos:'true', captive:'false', verifiable:'true',
               per_page:30, order_by:'votes', locale:langue };
-  if (etat.qualite === 'research') p.quality_grade = 'research';
+  p.quality_grade = paramQualite(etat.qualite);
   const d = await appel('/observations', p, false, true);
   const vues = new Set(), liste = [], points = [];
   let nom = '';
@@ -151,8 +151,8 @@ function creerFiche() {
     <a class="fiche-lien" id="fiche-lien" target="_blank" rel="noopener"></a>
     <h2 id="fiche-titre" class="fiche-titre"></h2>
     <div class="fiche-uicn" id="fiche-uicn"></div>
-    <div class="fiche-compte" id="fiche-compte"></div>
     <div class="fiche-photos" id="fiche-photos"></div>
+    <div class="fiche-compte" id="fiche-compte"></div>
     <h3 class="fiche-sous">${echap(t('ficheMois'))}</h3>
     <div class="fiche-mois" id="fiche-mois"></div>
     <h3 class="fiche-sous">${echap(t('ficheCarte'))}</h3>
@@ -215,7 +215,7 @@ function dessinerCarteFiche(id) {
   L.tileLayer(`https://api.inaturalist.org/v1/taxon_ranges/${id}/{z}/{x}/{y}.png`, {
     opacity:0.45, maxZoom:18 }).addTo(m);
   const p = new URLSearchParams({ taxon_id:id, verifiable:'true', captive:'false' });
-  if (etat.qualite === 'research') p.set('quality_grade', 'research');
+  p.set('quality_grade', paramQualite(etat.qualite));
   L.tileLayer(`https://api.inaturalist.org/v1/grid/{z}/{x}/{y}.png?${p}`, {
     opacity:0.85, maxZoom:18 }).addTo(m);
   if (etat.zone) {
@@ -247,9 +247,6 @@ async function ouvrirFiche(id, nom) {
   f.hidden = false;
   $('#fiche-fermer').focus();
 
-  // La carte ne dépend d'aucune réponse : elle part tout de suite.
-  dessinerCarteFiche(id);
-
   // Chaque bloc se remplit dès que sa réponse arrive, si la fiche est toujours celle-ci.
   const pret = (fn) => (cas) => { if (ficheCourante === id) fn(cas); };
 
@@ -265,6 +262,27 @@ async function ouvrirFiche(id, nom) {
     $('#fiche-uicn').innerHTML = code ? pastilleIUCN(code) : '';
   })).catch(() => {});
 
+  compteFiche(id).then(pret(c => {
+    const txt = [`${nb(c.monde || 0)} ${t('ficheMonde')}`];
+    if (c.zone !== null && c.zone !== undefined) txt.push(`${nb(c.zone)} ${t('ficheZone')}`);
+    // Responsabilité : même calcul que l'onglet Responsabilité quand l'espèce est dans l'inventaire,
+    // sinon à partir des comptages de la fiche (zone / monde).
+    const local = etat.especes.find(e => e.id === id);
+    let resp = null;
+    if (local && local.nMonde > 0 && local.nZone !== undefined) resp = local.nZone / local.nMonde;
+    else if (c.zone !== null && c.monde > 0) resp = c.zone / c.monde;
+    if (resp !== null) {
+      const pct = resp > 0 && resp < 0.01 ? '< 1 %' : Math.round(resp * 100) + ' %';
+      txt.push(`${t('ficheResp')} ${pct}`);
+    }
+    $('#fiche-compte').textContent = txt.join(' · ');
+  })).catch(() => {});
+
+  moisFiche(id).then(pret(mois => {
+    $('#fiche-mois').innerHTML = mois.some(n => n > 0) ? dessinerMois(mois) : `<p>${echap(t('ficheAucune'))}</p>`;
+  })).catch(() => { if (ficheCourante === id) $('#fiche-mois').innerHTML = `<p>${echap(t('ficheAucune'))}</p>`; });  // La carte part après la saisonnalité, puis les sous-espèces.
+  dessinerCarteFiche(id);
+
   ssFiche(id).then(pret(liste => {
     $('#fiche-ss').innerHTML = dessinerSousEspeces(liste);
   })).catch(err => {
@@ -272,15 +290,6 @@ async function ouvrirFiche(id, nom) {
     if (ficheCourante === id) $('#fiche-ss').innerHTML = `<p>${echap(t('ficheSsAucune'))}</p>`;
   });
 
-  compteFiche(id).then(pret(c => {
-    const txt = [`${nb(c.monde || 0)} ${t('ficheMonde')}`];
-    if (c.zone !== null && c.zone !== undefined) txt.push(`${nb(c.zone)} ${t('ficheZone')}`);
-    $('#fiche-compte').textContent = txt.join(' · ');
-  })).catch(() => {});
-
-  moisFiche(id).then(pret(mois => {
-    $('#fiche-mois').innerHTML = mois.some(n => n > 0) ? dessinerMois(mois) : `<p>${echap(t('ficheAucune'))}</p>`;
-  })).catch(() => { if (ficheCourante === id) $('#fiche-mois').innerHTML = `<p>${echap(t('ficheAucune'))}</p>`; });
 }
 
 /* Clic : un élément data-fiche, ou un lien vers une page de taxon, ouvre la fiche. */

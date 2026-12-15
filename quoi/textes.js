@@ -52,7 +52,7 @@ Object.entries({
     pt:"A ter em conta: a frequência de observação não é a frequência dos indivíduos. As espécies vistosas, diurnas e fáceis de fotografar estão fortemente sobrerrepresentadas."},
   oIdentifieurs:{fr:"Identifieurs", en:"Identifiers", es:"Identificadores", it:"Identificatori", de:"Bestimmer", pt:"Identificadores"},
   idsTitre:{fr:"Qui identifie le plus", en:"Top identifiers", es:"Quién identifica más", it:"Chi identifica di più", de:"Wer am meisten bestimmt", pt:"Quem mais identifica"},
-  idsZone:{fr:"Top identifieur", en:"Top identifier", es:"Top identificador", it:"Top identificatore", de:"Top-Bestimmer", pt:"Top identificador"},
+  idsZone:{fr:"Dans la zone", en:"In the area", es:"En la zona", it:"Nella zona", de:"Im Gebiet", pt:"Na zona"},
   idsTaxon:{fr:"Sélection seulement", en:"Selection only", es:"Solo la selección", it:"Solo la selezione", de:"Nur Auswahl", pt:"Apenas a seleção"},
   idsCopier:{fr:"copier @", en:"copy @", es:"copiar @", it:"copia @", de:"kopieren @", pt:"copiar @"},
   idsCopie:{fr:"copié", en:"copied", es:"copiado", it:"copiato", de:"kopiert", pt:"copiado"},

@@ -302,6 +302,7 @@ function cleInventaire() {
   return [
     etat.lieux.map(l => l.id).sort((a, b) => a - b).join('.'),
     etat.taxons.map(t => t.id).sort((a, b) => a - b).join('.'),
+    etat.projets.map(p => p.id).sort((a, b) => a - b).join('.'),
     etat.zone ? Object.values(etat.zone).join(',') : '',
     etat.reference ? etat.reference.id : 'monde',
     etat.qualite,          // les deux niveaux de validation sont deux inventaires distincts
@@ -519,7 +520,7 @@ async function listerMemoire() {
     etat.zone = d.zone || null; etat.reference = d.reference || null;
     // Le niveau fait partie de l'identité de l'inventaire : l'ouvrir, c'est l'adopter.
     etat.qualite = niveauDeCle(d);
-    $('#f-qualite').value = etat.qualite;
+    $('#f-qualite').checked = etat.qualite === 'toutes';
     surReference(etat.reference);
     dessinerJetons();
     boite.hidden = true;
@@ -589,7 +590,7 @@ function majURL(nouvelleEntree = false) {
 
 async function lireURL() {
   const p = new URLSearchParams(location.search);
-  if (p.get('validation')) { etat.qualite = p.get('validation'); $('#f-qualite').value = etat.qualite; }
+  if (p.get('validation')) { etat.qualite = p.get('validation'); $('#f-qualite').checked = etat.qualite === 'toutes'; }
   if (p.get('noms')) { vue.nommage = p.get('noms'); $('#f-nommage').value = vue.nommage; }
 
   const onglet = p.get('onglet');
@@ -632,13 +633,13 @@ async function lireURL() {
     if (garde) {
       etat.lieux = garde.lieux || []; etat.taxons = garde.taxons || [];
       etat.zone = garde.zone || null; etat.reference = garde.reference || null;
-      if (garde.qualite) { etat.qualite = garde.qualite; const q = $('#f-qualite'); if (q) q.value = garde.qualite; }
+      if (garde.qualite) { etat.qualite = garde.qualite; const q = $('#f-qualite'); if (q) q.checked = garde.qualite === 'toutes'; }
       surReference(etat.reference);
       dessinerJetons();
       tracerChoix();
       majURL();
     }
-    if (peutCharger()) charger();
+    // Pas de chargement automatique : seul le bouton Charger lance les requêtes.
     return;
   }
 
@@ -675,7 +676,7 @@ async function lireURL() {
   }
 
   dessinerJetons();
-  if (peutCharger()) charger();
+  // Pas de chargement automatique : la zone et les filtres sont restaurés, le bouton Charger reste à cliquer.
 }
 
 /* Enregistrement le plus récent portant sur ces lieux et ces taxons : le début de la clé
@@ -696,7 +697,7 @@ window.addEventListener('popstate', () => location.reload());
    ============================================================ */
 
 const etat = {
-  lieux: [], taxons: [],
+  lieux: [], taxons: [], projets: [],
   pseudo: null,             // compte iNaturalist, pour les outils qui lisent une liste
   qualite: 'research',      // 'research' = validées | 'toutes'
   panier: [],               // espèces retenues pour la comparaison
@@ -762,13 +763,13 @@ function lienTaxon(id, avecLieu) {
 function lienDisque(id, lat, lng, rayonKm) {
   const p = new URLSearchParams({ taxon_id:id, captive:'false', verifiable:'true',
     lat:(+lat).toFixed(5), lng:(+lng).toFixed(5), radius:(+rayonKm).toFixed(3) });
-  if (etat.qualite === 'research') p.set('quality_grade', 'research');
+  p.set('quality_grade', paramQualite(etat.qualite));
   return 'https://www.inaturalist.org/observations?' + p.toString() + '&view=map';
 }
 
 function lienPortee(id, portee) {
   const p = new URLSearchParams({ taxon_id:id, captive:'false', verifiable:'true' });
-  if (etat.qualite === 'research') p.set('quality_grade', 'research');
+  p.set('quality_grade', paramQualite(etat.qualite));
   if (portee === 'zone') {
     if (etat.lieux.length) p.set('place_id', etat.lieux.map(l => l.id).join(','));
     if (etat.zone) for (const [k, v] of Object.entries(etat.zone)) p.set(k, v);
@@ -783,7 +784,7 @@ function lienINat(id, mois, vue) {
   if (vue) p.set('view', vue);
   if (etat.lieux.length) p.set('place_id', etat.lieux.map(l => l.id).join(','));
   if (etat.zone) for (const [k, v] of Object.entries(etat.zone)) p.set(k, v);
-  if (etat.qualite === 'research') p.set('quality_grade', 'research');
+  p.set('quality_grade', paramQualite(etat.qualite));
   /* Seuls les douze mois réels partent dans l'adresse. Le cran « Maintenant » vaut -1, valeur
      interne qui désigne les quatre semaines autour d'aujourd'hui ; « month=-1 » ne veut rien
      dire pour iNaturalist, dont la page s'ouvrait alors vide. */
@@ -810,13 +811,16 @@ function filtres(avecLieu = true, qualite = etat.qualite) {
      confirmée. Les inventaires, eux, gardent leurs deux niveaux habituels. */
   const f = qualite === 'brut' ? { locale:langue }
                                : { captive:'false', verifiable:'true', locale:langue };
-  if (qualite === 'research') f.quality_grade = 'research';
+  f.quality_grade = paramQualite(qualite);
   if (avecLieu && etat.lieux.length) f.place_id = etat.lieux.map(l => l.id).join(',');
   // Une zone dessinée remplace le lieu : tous les endroits utilisés acceptent une boîte.
   if (avecLieu && etat.zone) Object.assign(f, etat.zone);
   // Sans lieu d'étude, on interroge le territoire de référence — le monde s'il n'y en a pas.
   if (!avecLieu && etat.reference) f.place_id = etat.reference.id;
   if (etat.taxons.length) f.taxon_id = etat.taxons.map(t => t.id).join(',');
+  // Le projet restreint la zone (numérateur de la responsabilité) mais pas le territoire de référence
+  // (dénominateur) : sans cela, un projet local donne 100 % partout.
+  if (avecLieu && etat.projets.length) f.project_id = etat.projets.map(p => p.id).join(',');
   return f;
 }
 
@@ -853,13 +857,13 @@ let surReference = () => {};
 
 /* Ce qu'il faut avoir choisi pour que le bouton s'active. l'outil Coche exige en plus
    un compte : sans lui, il n'a rien à soustraire. */
-let peutCharger = () => !!(etat.lieux.length || etat.taxons.length || etat.zone);
+let peutCharger = () => !!(etat.lieux.length || etat.taxons.length || etat.zone || etat.projets.length);
 
 /* Ce que la barre d'état dit tant qu'il manque quelque chose à la sélection. Chaque outil
    n'attend pas la même chose : un lieu ici, un lieu et un compte ailleurs. */
 let messageAttente = () => 'choisirLieu';
 
-function autocompletion(idChamp, idListe, chemin, versObjet, onChoix, garderTexte) {
+function autocompletion(idChamp, idListe, chemin, versObjet, onChoix, garderTexte, filtre) {
   const champ = $(idChamp), liste = $(idListe);
   if (!champ || !liste) return;      // l'outil n'affiche pas ce champ
   let minuteur = null, resultats = [], vise = -1;
@@ -873,6 +877,7 @@ function autocompletion(idChamp, idListe, chemin, versObjet, onChoix, garderText
       try {
         const d = await appel(chemin, { q, per_page:8, locale:langue });
         resultats = d.results.map(versObjet);
+        if (filtre) resultats = resultats.filter(filtre);
         if (!resultats.length) return fermer();
         liste.innerHTML = resultats.map((r, i) =>
           `<div class="prop" data-i="${i}">${echap(r.nom)}<small>${echap(r.detail)}</small></div>`).join('');
@@ -951,10 +956,36 @@ async function pseudoRetenu() {
   } catch (e) { return null; }
 }
 
+/* Un lieu n'est suggéré que si sa boîte englobante tient entièrement dans la zone choisie. Sans zone,
+   tous les lieux sont proposés. Un lieu sans boîte connue est écarté. */
+function lieuInclusDansZone(p) {
+  if (!etat.zone) return true;
+  if (!p.bbox) return false;
+  const coords = [];
+  const parcourir = x => { if (Array.isArray(x) && typeof x[0] === 'number') coords.push(x); else if (Array.isArray(x)) x.forEach(parcourir); };
+  parcourir(p.bbox.coordinates || p.bbox);
+  if (!coords.length) return false;
+  const lngs = coords.map(c => c[0]), lats = coords.map(c => c[1]);
+  const ouest = Math.min(...lngs), est = Math.max(...lngs), sud = Math.min(...lats), nord = Math.max(...lats);
+  const z = etat.zone;
+  if (zoneRonde(z)) {
+    // Cercle : une boîte est dans le cercle si ses quatre coins le sont (le cercle est convexe).
+    const distKm = (la1, lo1, la2, lo2) => {
+      const r = Math.PI / 180, dLa = (la2 - la1) * r, dLo = (lo2 - lo1) * r;
+      const a = Math.sin(dLa / 2) ** 2 + Math.cos(la1 * r) * Math.cos(la2 * r) * Math.sin(dLo / 2) ** 2;
+      return 2 * 6371 * Math.asin(Math.sqrt(a));
+    };
+    return [[sud, ouest], [sud, est], [nord, ouest], [nord, est]]
+      .every(([la, lo]) => distKm(z.lat, z.lng, la, lo) <= z.radius);
+  }
+  return ouest >= z.swlng && est <= z.nelng && sud >= z.swlat && nord <= z.nelat;
+}
+
 autocompletion('#q-lieu', '#p-lieu', '/places/autocomplete',
   p => ({ id:p.id, nom:p.display_name, detail:p.place_type_name || 'lieu',
           bbox:p.bounding_box_geojson || null, loc:p.location || null, aire:p.bbox_area || null }),
-  p => { if (!etat.lieux.some(x => x.id === p.id)) { etat.lieux.push(p); dessinerJetons(); } });
+  p => { if (!etat.lieux.some(x => x.id === p.id)) { etat.lieux.push(p); dessinerJetons(); } },
+  false, lieuInclusDansZone);
 
 autocompletion('#q-taxon', '#p-taxon', '/taxa/autocomplete',
   // Le nom scientifique est conservé à part : le jeton affiche le nom vernaculaire, mais
@@ -962,6 +993,56 @@ autocompletion('#q-taxon', '#p-taxon', '/taxa/autocomplete',
   t => ({ id:t.id, nom:t.preferred_common_name || t.name, sci:t.name,
           detail:t.rank + ' · ' + t.name }),
   t => { if (!etat.taxons.some(x => x.id === t.id)) { etat.taxons.push(t); dessinerJetons(); } });
+
+/* Projet iNaturalist : son identifiant filtre les observations (project_id). */
+autocompletion('#q-projet', '#p-projet', '/projects/autocomplete',
+  p => ({ id:p.id, nom:p.title || p.name, detail:'projet' }),
+  p => { if (!etat.projets.some(x => x.id === p.id)) { etat.projets.push(p); dessinerJetons(); } });
+
+/* Groupes suggérés : un clic ajoute le taxon correspondant aux groupes (une seule requête, par nom
+   scientifique exact). Les noms affichés sont en français. */
+const GROUPES_SUGGERES = [
+  ['Aves', 'Oiseaux', '🐦'], ['Mammalia', 'Mammifères', '🦔'], ['Amphibia', 'Amphibiens', '🐸'],
+  ['Reptilia', 'Reptiles', '🦎'], ['Mollusca', 'Mollusques', '🐌'], ['Insecta', 'Insectes', '🐝'],
+  ['Odonata', 'Libellules', '🦟'], ['Papilionoidea', 'Papillons', '🦋'], ['Arachnida', 'Arachnides', '🕷️'],
+  ['Plantae', 'Plantes', '🌿'], ['Fungi', 'Champignons', '🍄'], ['Chromista', 'Autres formes de vie', '🦠'],
+];
+
+function dessinerGroupesSuggeres() {
+  const c = $('#groupes-liste');
+  if (!c || c.dataset.pret) return;
+  c.dataset.pret = '1';
+  c.innerHTML = GROUPES_SUGGERES.map(([sci, fr, ico]) =>
+    `<button class="groupe-chip" data-sci="${echap(sci)}"><span class="ico">${ico}</span><span>${echap(fr)}</span></button>`).join('');
+}
+
+document.addEventListener('click', async e => {
+  if (e.target.closest('#ouvrir-groupes')) {
+    const c = $('#selecteur-groupes');
+    if (!c) return;
+    dessinerGroupesSuggeres();
+    c.hidden = !c.hidden;
+    return;
+  }
+  const chip = e.target.closest('.groupe-chip');
+  if (!chip) return;
+  const sci = chip.dataset.sci;
+  chip.disabled = true;
+  try {
+    const d = await appel('/taxa/autocomplete', { q:sci, per_page:10 });
+    const tx = (d.results || []).find(r => r.name === sci);
+    if (!tx) { console.warn('Groupe introuvable : ' + sci); return; }
+    if (!etat.taxons.some(x => x.id === tx.id)) {
+      etat.taxons.push({ id:tx.id, nom:tx.preferred_common_name || tx.name, sci:tx.name,
+                         detail:tx.rank + ' · ' + tx.name });
+      dessinerJetons();
+    }
+  } catch (err) {
+    console.warn('Groupe : échec de la requête', err);
+  } finally {
+    chip.disabled = false;
+  }
+});
 
 function dessinerJetons() {
   const rendre = (liste, cible, type) => {
@@ -974,9 +1055,11 @@ function dessinerJetons() {
       `<span class="jeton">${zoneRonde(etat.zone) ? echap(coinsZone(etat.zone)) : t('zoneTracee')}<button data-type="zone" aria-label="${echap(t('oter'))}">×</button></span>`);
   }
   rendre(etat.taxons, '#j-taxon', 'taxon');
+  rendre(etat.projets, '#j-projet', 'projet');
   if ($('#j-pseudo')) rendre(etat.pseudo ? [etat.pseudo] : [], '#j-pseudo', 'pseudo');
   const pret = peutCharger();
   $('#lancer').disabled = !pret;
+  $('#lancer').textContent = etat.charge && etat.especes.length ? t('invCharge') : t('charger');
   document.body.classList.toggle('attente', !etat.charge);
   if (!etat.charge) $('#etat').textContent = t(pret ? 'pret' : messageAttente());
 }
@@ -985,7 +1068,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('.jeton button'); if (!b) return;
   if (b.dataset.type === 'zone') etat.zone = null;
   else if (b.dataset.type === 'pseudo') etat.pseudo = null;
-  else (b.dataset.type === 'lieu' ? etat.lieux : etat.taxons).splice(+b.dataset.i, 1);
+  else (b.dataset.type === 'lieu' ? etat.lieux : b.dataset.type === 'projet' ? etat.projets : etat.taxons).splice(+b.dataset.i, 1);
   dessinerJetons();
   if (b.dataset.type !== 'taxon') tracerChoix();
 });
@@ -1001,11 +1084,28 @@ brancher('#f-nommage', 'change', e => {
   if (etat.especes.length) renommer();
 });
 
+/* Rangs où l'unité comptée est l'espèce (sous-espèces comprises). */
+const RANGS_ESPECE = new Set(['species', 'subspecies', 'variety', 'form', 'hybrid']);
+
+/* Unification du comptage : un taxon de rang supérieur à l'espèce (genre, famille, ordre…)
+   disparaît de la liste dès qu'un taxon qu'il contient est vu, car ce dernier le représente déjà.
+   Les espèces et sous-espèces ne sont jamais retirées : une sous-espèce vue ne rend pas son
+   espèce « absorbée ». Aucune requête : tout se lit dans la lignée (anc) déjà chargée. */
+function sansAbsorbes(liste) {
+  const ancetres = new Set();
+  for (const e of liste) for (const a of (e.anc || [])) ancetres.add(a);
+  return liste.filter(e => RANGS_ESPECE.has(e.rang) || !ancetres.has(e.id));
+}
+
+/* Valeur de quality_grade selon le niveau : « validées » seulement, ou toutes les observations
+   formelles (on exclut les « non formelles », casual). */
+function paramQualite(q) { return q === 'research' ? 'research' : 'research,needs_id'; }
+
 brancher('#f-qualite', 'change', e => {
   /* Le niveau fait partie de l'identité de l'inventaire : le changer ne recharge rien, il
      prépare le prochain chargement. Relancer d'office plusieurs minutes de requêtes sur un
      simple changement de menu serait une mauvaise surprise, et le bouton est juste à côté. */
-  etat.qualite = e.target.value;
+  etat.qualite = e.target.checked ? 'toutes' : 'research';
   majURL();
   dessinerUn('carte');
   if (etat.especes.length) $('#etat').textContent = t('pret');

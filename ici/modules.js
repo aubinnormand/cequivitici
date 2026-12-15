@@ -8,7 +8,7 @@
    ============================================================ */
 
 function especesVisibles() {
-  let liste = etat.especes.filter(e => e.nZone > 0);
+  let liste = sansAbsorbes(etat.especes.filter(e => e.nZone > 0));
   if (vue.noeud) liste = liste.filter(e => e.anc.includes(vue.noeud));
   if (vue.mois) {
     const m = (etat.moisCache.get(etat.qualite + ':' + vue.mois) || {}).parId;
@@ -30,6 +30,7 @@ function especesVisibles() {
 /* Niveaux du regroupement par rang, du plus haut au plus bas. */
 const NIVEAUX_ARBRE = ['phylum','class','order','suborder','superfamily','family','genus','species','subspecies'];
 let arbreRang = '';   // '' = arbre complet · sinon le rang auquel les branches sont regroupées
+const majuscule = s => String(s).charAt(0).toUpperCase() + String(s).slice(1);
 
 /* Les branches de l'arbre, ramenées au rang choisi : chaque nœud plus haut que ce rang
    est traversé, chaque nœud du rang est gardé, et un nœud sans descendant à ce rang
@@ -68,11 +69,6 @@ function dessinerListe() {
         <option value="resp"${vue.tri==='resp'?' selected':''}>${t('triResp')}</option>
         <option value="nom"${vue.tri==='nom'?' selected':''}>${t('triNom')}</option>
       </select>
-      <select id="f-rang" aria-label="${echap(t('taxonomie'))}">
-        <option value="">${t('tout')}</option>
-        ${['class','order','family','genus'].map(r =>
-          `<option value="${r}"${arbreRang === r ? ' selected' : ''}>${echap(NOM_RANG[r] || r)}</option>`).join('')}
-      </select>
       <select id="f-intro">
         <option value="tout"${vue.intro==='tout'?' selected':''}>${t('filtreIntroTout')}</option>
         <option value="sans"${vue.intro==='sans'?' selected':''}>${t('filtreIntroSans')}</option>
@@ -84,7 +80,13 @@ function dessinerListe() {
     </div>
     <div class="expl">
       <aside class="arbre">
-        <div class="entete">${t('taxonomie')}</div>
+        <div class="entete entete-rang">${t('taxonomie')}
+          <select id="f-rang" aria-label="${echap(t('taxonomie'))}">
+            <option value="">${echap(majuscule(t('tout')))}</option>
+            ${['class','order','family','genus'].map(r =>
+              `<option value="${r}"${arbreRang === r ? ' selected' : ''}>${echap(majuscule(NOM_RANG[r] || r))}</option>`).join('')}
+          </select>
+        </div>
         <div class="n-ligne${vue.noeud === null ? ' sel' : ''}">
           <button class="n-plier creux"></button>
           <button class="n-nom${infoNoeud(etat.arbre).latin ? ' lat' : ''}" data-noeud="">${etat.arbre.id
@@ -204,7 +206,6 @@ function formatDistance(km) {
    arrêtée au genre, qui agrège en réalité plusieurs espèces, fausserait la comparaison.
    Ce tableau ne retient donc que le rang espèce et en dessous. La liste, elle, garde tout :
    « Carabus sp. » reste une information de terrain légitime. */
-const RANGS_ESPECE = new Set(['species', 'subspecies', 'variety', 'form', 'hybrid']);
 
 let seuilMin = 1, filtreRouge = false;
 let triResp = { col:'part', sens:-1 };
@@ -397,7 +398,10 @@ function ace(c = etat.especes.map(e => e.nZone).filter(n => n > 0)) {
    le connaître, et ce qui reste probablement à trouver. */
 function bandeauChiffres() {
   if (!etat.especes.length) return '';
-  const c1 = chao1(), a = ace();
+  // Mêmes règles que la liste : un taxon supérieur à l'espèce, déjà représenté par une espèce vue,
+  // ne compte pas à part.
+  const comptes = sansAbsorbes(etat.especes.filter(e => e.nZone > 0)).map(e => e.nZone);
+  const c1 = chao1(comptes), a = ace(comptes);
   // Quand les deux estimateurs s'écartent nettement, c'est l'écart qui compte, pas les chiffres.
   const ecart = (c1.fiable && a) ? Math.abs(a - c1.est) / c1.est : 0;
   const divergent = ecart > 0.15;
@@ -573,7 +577,11 @@ function dessinerDisparitions() {
       </div>
       <div class="vide">${t('videDisparition')}</div>
       <p class="note">${t('disNote')}</p>`;
-    $('#dis-lancer').addEventListener('click', () => enTache(chargerDisparitions));
+    $('#dis-lancer').addEventListener('click', () => {
+      $('#v-disparition').innerHTML = `<div class="outils"><span class="compte">${t('disCharge')}</span></div>
+        <div class="vide">${t('disCharge')}</div>`;
+      enTache(chargerDisparitions);
+    });
     return;
   }
   const toutes = disparitions || [];
@@ -2507,7 +2515,7 @@ async function chargerDecouvertes() {
        mondiale à la nôtre. */
     const parId = new Map(etat.especes.map(e => [e.id, e]));
     const monde = { captive:'false', locale:langue };
-    if (etat.qualite === 'research') monde.quality_grade = 'research';
+    monde.quality_grade = paramQualite(etat.qualite);
 
     const ailleursAvant = new Set();
     for (let i = 0; i < nouvelles.length; i += 300) {
@@ -2558,7 +2566,12 @@ function dessinerDecouvertes() {
       </div>
       <div class="vide">${bioTenteDec ? t('decVide') : t('videDecouverte')}</div>
       <p class="note">${t('decNote')}</p>`;
-    $('#dec-lancer').addEventListener('click', () => enTache(chargerDecouvertes));
+    $('#dec-lancer').addEventListener('click', () => {
+      // Feedback immédiat : la recherche peut attendre la fin d'une autre tâche (file unique).
+      $('#v-decouverte').innerHTML = `<div class="outils"><span class="compte">${t('decCharge')}</span></div>
+        <div class="vide">${t('decCharge')}</div>`;
+      enTache(chargerDecouvertes);
+    });
     return;
   }
   let toutes = decouvertes || [];
