@@ -176,17 +176,19 @@ const quizEntier = (min, max) => min + Math.floor(Math.random() * (max - min + 1
 
 function quizPropositions(e, n) {
   const g = quizGenre(e), f = quizFamille(e);
-  // Leurres : toutes les espèces de l'inventaire, même non vues dans la zone (un même genre
-  // compte souvent peu d'espèces vues localement). Sans cela, les 2 ou 3 leurres du même genre sont rares.
+  // Leurres : toutes les espèces de l'inventaire, même non vues dans la zone.
   const base = etat.especes.filter(x => x.id !== e.id && RANGS_ESPECE.has(x.rang) && x.nom !== e.nom);
   const dansGenre = x => !!g && (x.anc || []).includes(g.id);
   const dansFam = x => !!f && (x.anc || []).includes(f.id);
   const leurresN = n - 1;
   const borne = n >= 8 ? 3 : 2;
-  const kg = quizEntier(0, Math.min(leurresN, borne));
-  const kf = quizEntier(0, Math.min(leurresN - kg, borne));
   const memeGenre = quizMelanger(base.filter(dansGenre));
   const memeFam = quizMelanger(base.filter(x => dansFam(x) && !dansGenre(x)));
+  // Le même genre et la même famille passent en premier : ils sont presque toujours disponibles.
+  // Le nombre tiré reste aléatoire, mais vaut au moins 1 quand un voisin existe (sauf rare cas).
+  const tirer = (dispo) => dispo > 0 ? (Math.random() < 0.8 ? quizEntier(1, Math.min(dispo, borne)) : 0) : 0;
+  const kg = tirer(memeGenre.length);
+  const kf = tirer(Math.min(memeFam.length, leurresN - kg));
   const prises = new Set(), leurres = [];
   const prendre = (liste, k) => {
     for (const x of liste) {
@@ -194,8 +196,9 @@ function quizPropositions(e, n) {
       if (!prises.has(x.id)) { prises.add(x.id); leurres.push(x); k--; }
     }
   };
-  // Un groupe de leurres du même genre, qui n'est pas celui de la bonne réponse : parfois, les
-  // leurres forment entre eux un genre à part, aucun n'étant la réponse.
+  prendre(memeGenre, kg);
+  prendre(memeFam, kf);
+  // Un groupe de leurres d'un autre genre (ni celui de la réponse) : parfois, il complète les places.
   const parGenre = new Map();
   for (const x of base) {
     if (dansGenre(x)) continue;
@@ -205,12 +208,10 @@ function quizPropositions(e, n) {
     parGenre.get(gId).push(x);
   }
   const groupes = [...parGenre.values()].filter(l => l.length >= 2);
-  if (groupes.length && Math.random() < 0.5) {
+  const restant = leurresN - leurres.length;
+  if (restant > 1 && groupes.length && Math.random() < 0.5) {
     const groupe = quizMelanger(groupes[Math.floor(Math.random() * groupes.length)]);
-    prendre(groupe, quizEntier(2, Math.min(leurresN, borne)));
-  } else {
-    prendre(memeGenre, kg);
-    prendre(memeFam, kf);
+    prendre(groupe, quizEntier(2, Math.min(restant, borne)));
   }
   prendre(quizMelanger(base), leurresN - leurres.length);   // le reste, au hasard
   return quizMelanger([e, ...leurres]);
