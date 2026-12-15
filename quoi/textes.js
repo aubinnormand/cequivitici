@@ -16,7 +16,7 @@ Object.entries({
     de:"Von den wahrscheinlichen Arten zur richtigen Antwort: was dort lebt, wo du beobachtet hast, mögliche Verwechslungen und die Merkmale, die entscheiden.",
     pt:"Das espécies prováveis à resposta certa: o que vive onde observaste, as confusões possíveis e os critérios para decidir."},
 
-  oCandidats:{fr:"Candidats", en:"Candidates", es:"Candidatos", it:"Candidati", de:"Kandidaten", pt:"Candidatos"},
+  oCandidats:{fr:"Liste", en:"List", es:"Lista", it:"Lista", de:"Liste", pt:"Lista"},
   videCandidats:{
     fr:"Les espèces plausibles ici à cette période, classées par fréquence d'observation.",
     en:"The species plausible here for this period, ranked by observation frequency.",

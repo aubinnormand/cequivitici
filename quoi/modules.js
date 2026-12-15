@@ -1990,6 +1990,7 @@ function texteBilan() {
 
 function dessinerBilan() {
   const v = $('#v-bilan');
+  if (!v) return;   // onglet Bilan retiré : les appels restants ne font rien
   if (!v) return;
   if (!etat.especes.length) return;
   if (!etat.panier.length) {
@@ -2159,13 +2160,6 @@ module({
   }
 });
 
-module({
-  id: 'bilan',
-  ouvrir: dessinerBilan,
-  vider(carton) { ecarts.clear(); $('#v-bilan').innerHTML = carton; },
-  garder: () => ({ ecarts: [...ecarts] }),
-  reprendre(d) { ecarts.clear(); for (const [id, x] of (d.ecarts || [])) ecarts.set(id, x); }
-});
 
 module({
   id: 'comparaison',

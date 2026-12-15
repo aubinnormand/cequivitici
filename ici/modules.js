@@ -27,26 +27,6 @@ function especesVisibles() {
   return [...liste].sort((a, b) => (b.nAffiche ?? b.nZone) - (a.nAffiche ?? a.nZone));
 }
 
-/* Niveaux du regroupement par rang, du plus haut au plus bas. */
-const NIVEAUX_ARBRE = ['phylum','class','order','suborder','superfamily','family','genus','species','subspecies'];
-let arbreRang = '';   // '' = arbre complet · sinon le rang auquel les branches sont regroupées
-const majuscule = s => String(s).charAt(0).toUpperCase() + String(s).slice(1);
-
-/* Les branches de l'arbre, ramenées au rang choisi : chaque nœud plus haut que ce rang
-   est traversé, chaque nœud du rang est gardé, et un nœud sans descendant à ce rang
-   (ou plus bas que lui) reste tel quel, pour qu'aucune espèce ne disparaisse. */
-function branchesAuNiveau(n, cible) {
-  const ci = NIVEAUX_ARBRE.indexOf(cible);
-  const aplatir = c => {
-    const a = etat.ancetres.get(c.id);
-    const r = NIVEAUX_ARBRE.indexOf(a ? a.rang : '');
-    if (r >= ci && r >= 0) return [c];
-    const sous = [...c.enfants.values()].flatMap(aplatir);
-    return sous.length ? sous : [c];
-  };
-  return [...n.enfants.values()].flatMap(aplatir);
-}
-
 function dessinerListe() {
   const v = $('#v-liste');
   const defil = v.querySelector('.arbre') ? v.querySelector('.arbre').scrollTop : 0;
@@ -207,7 +187,8 @@ function formatDistance(km) {
    Ce tableau ne retient donc que le rang espèce et en dessous. La liste, elle, garde tout :
    « Carabus sp. » reste une information de terrain légitime. */
 
-let seuilMin = 1, filtreRouge = false;
+let seuilMin = 1;
+let filtreRouge = false;
 let triResp = { col:'part', sens:-1 };
 const RESP_PAR_PAGE = 12;
 const PIC_PAR_PAGE = 12;
@@ -366,7 +347,6 @@ function dessinerResponsabilite() {
   });
 }
 
-$('#f-seuil').addEventListener('change', e => { seuilMin = +e.target.value; dessinerResponsabilite(); });
 $('#f-rouge').addEventListener('change', e => { filtreRouge = e.target.value === '1'; dessinerResponsabilite(); });
 
 /* ============================================================
@@ -452,7 +432,7 @@ function bandeauChiffres() {
    une seule fois il y a dix ans, dont l'absence ne veut rien dire. */
 let disparitions = null, disEnCours = false;
 let disRouge = false;       // n'afficher que les espèces menacées
-let disMin = 1;              // signalements minimum ; à 1, rien n'est écarté
+const disMin = 1;             // signalements minimum : fixé à 1, rien n'est écarté (pas de menu)
 let disMois = 24;            // durée d'absence effectivement retenue
 const DIS_PAR_PAGE = 12;     // fiches par page
 const DIS_PLAFOND = 96;      // datation maximale : chaque espèce coûte une requête
@@ -594,8 +574,6 @@ function dessinerDisparitions() {
         <option value=""${disRouge ? '' : ' selected'}>${t('disFiltreTout')}</option>
         <option value="1"${disRouge ? ' selected' : ''}>${t('disFiltreRouge')}</option>
       </select>` : ''}
-      <select id="d-seuil">${[1, 2, 5, 10, 20].map(v =>
-        `<option value="${v}"${v === disMin ? ' selected' : ''}>${t('seuilObs', v)}</option>`).join('')}</select>
       <span class="compte">${liste.length ? t('disNb', nb(liste.length))
         : (disEnCours ? t('disCharge') : '')}</span>
     </div>
@@ -631,12 +609,6 @@ function dessinerDisparitions() {
   if (prec) prec.addEventListener('click', () => { disPage--; dessinerDisparitions(); });
   if (suiv) suiv.addEventListener('click', () => { disPage++; dessinerDisparitions(); });
 
-  const sel = $('#d-seuil');
-  if (sel) sel.addEventListener('change', e => {
-    disMin = +e.target.value;
-    disparitions = null; disPage = 0;
-    enTache(chargerDisparitions);
-  });
 }
 
 
@@ -2917,5 +2889,6 @@ demarrer([
     $('#f-seuil').innerHTML = [1, 10, 100]
       .map(v => `<option value="${v}"${v === seuilMin ? ' selected' : ''}>${t('seuilObs', v)}</option>`)
       .join('');
+    $('#f-seuil').addEventListener('change', e => { seuilMin = +e.target.value; dessinerResponsabilite(); });
   }
 ]);

@@ -1197,3 +1197,23 @@ header.accueil .sub{font-size:17px; max-width:62ch; margin-top:16px}
 .quiz-nom:hover{border-bottom-style:solid}
 .quiz-options-8{grid-template-columns:repeat(4, minmax(0, 1fr))}
 @media (max-width:700px){ .quiz-options-8{grid-template-columns:repeat(2, minmax(0, 1fr))} }
+
+/* Onglets plus visibles (tous les modules) */
+nav.onglets button{border:1px solid rgba(20,35,28,.35); background:#fff; border-radius:999px; padding:8px 14px; font-weight:500; cursor:pointer}
+nav.onglets button:hover{border-color:rgba(20,35,28,.6)}
+nav.onglets button.actif{background:#14231C; color:#fff; border-color:#14231C}
+
+/* Choix de la langue, dans la barre du haut (texte, sans drapeaux) */
+.marque-barre{display:flex; align-items:center; flex-wrap:wrap; gap:12px}
+.marque-barre .choix-langue{margin-left:auto; background:transparent; color:#E9EDE5; border:1px solid rgba(233,237,229,.45); border-radius:999px; padding:5px 10px; font-size:13px; cursor:pointer}
+.marque-barre .choix-langue option{color:#14231C}
+
+/* Onglets : barre en pastilles avec soulignement de l'onglet actif */
+nav.onglets{display:flex; flex-wrap:wrap; gap:6px; border-bottom:2px solid rgba(20,35,28,.12); margin:0 0 18px; padding:0 0 0 2px}
+nav.onglets button{position:relative; border:0; background:transparent; border-radius:8px 8px 0 0; padding:10px 14px 12px; font-weight:500; color:rgba(20,35,28,.72); cursor:pointer; transition:background .15s, color .15s}
+nav.onglets button:hover{background:rgba(20,35,28,.06); color:#14231C}
+nav.onglets button.actif{color:#14231C; background:#fff; box-shadow:0 1px 0 #fff, inset 0 -3px 0 #14231C}
+nav.onglets button:focus-visible{outline:2px solid #14231C; outline-offset:2px}
+
+/* Écart entre le cadre de chargement et les onglets */
+nav.onglets{margin-top:20px}

@@ -79,6 +79,7 @@ async function chargerMaintenant(neuf = false) {
 
     // Un échec sur les noms ne doit pas emporter l'inventaire entier.
     try {
+      await completerLignees(gen);        verifier(gen);
       await chargerAncetres();            verifier(gen);
       consoliderGenres();         // écarte les sections prises à tort pour des genres
       construireArbre();          // second passage, cette fois limité aux rangs retenus
@@ -242,6 +243,46 @@ function consoliderGenres() {
   return faux.size;
 }
 
+/* Lignées incomplètes : certaines espèces arrivent avec une lignée qui saute la famille (le genre
+   est alors rattaché directement à l'ordre). On demande la lignée complète de leur genre, une fois
+   par genre, puis on la reporte sur les espèces concernées. Les noms des nouveaux ancêtres sont
+   ensuite chargés par chargerAncetres. */
+async function completerLignees(gen) {
+  const sansFamille = etat.especes.filter(e => e.rang === 'species'
+    && !(e.anc || []).some(id => etat.ancetres.get(id)?.rang === 'family'));
+  if (!sansFamille.length) return;
+  const genres = new Map();   // id du genre → espèces concernées
+  for (const e of sansFamille) {
+    const g = genreLocal(e);
+    if (!g) continue;
+    if (!genres.has(g.id)) genres.set(g.id, []);
+    genres.get(g.id).push(e);
+  }
+  const ids = [...genres.keys()];
+  const lignee = new Map();
+  for (let i = 0; i < ids.length; i += 30) {
+    const lot = ids.slice(i, i + 30);
+    try {
+      const d = await appel('/taxa/' + lot.join(','), { locale:langue }, false, true);
+      verifier(gen);
+      for (const tx of d.results || []) lignee.set(tx.id, tx.ancestor_ids || []);
+    } catch (e) {
+      if (e instanceof Annule) throw e;
+      console.warn('Lignées : lot de genres non récupéré', e);
+    }
+  }
+  let corrigees = 0;
+  for (const [gid, especes] of genres) {
+    const chaine = lignee.get(gid);
+    if (!chaine || !chaine.length) continue;
+    for (const e of especes) {
+      e.anc = [...new Set([...chaine, gid])];
+      corrigees++;
+    }
+  }
+  console.info('Lignées complétées :', corrigees, 'espèces sans famille dans la liste reçue.');
+}
+
 async function chargerAncetres() {
   const gen = generation;
   for (const e of etat.especes) {
@@ -286,6 +327,10 @@ async function chargerAncetres() {
     }
     i += lot.length;
   }
+  // Diagnostic : les ancêtres sans nom font disparaître des niveaux de l'arbre.
+  const manquants = idsANommer().filter(id => !etat.ancetres.has(id));
+  const familles = [...etat.ancetres.values()].filter(a => a.rang === 'family').length;
+  console.info('Taxonomie : familles connues', familles, '· ancêtres sans nom', manquants.length, manquants.slice(0, 10));
 }
 
 /* Rangs retenus pour la navigation. Les autres — sous-classe, super-famille, tribu,
@@ -456,12 +501,39 @@ function brancheHTML(n, profondeur) {
 
 /* Le panneau de taxonomie, entier : la racine puis ses branches. Les deux outils l'affichent
    au même endroit et avec les mêmes commandes ; seul diffère ce qu'ils mettent en face. */
+/* Niveaux du regroupement par rang, du plus haut au plus bas. */
+const NIVEAUX_ARBRE = ['phylum','class','order','suborder','superfamily','family','genus','species','subspecies'];
+let arbreRang = '';   // '' = arbre complet · sinon le rang auquel les branches sont regroupées
+const majuscule = s => String(s).charAt(0).toUpperCase() + String(s).slice(1);
+
+/* Les branches de l'arbre, ramenées au rang choisi : chaque nœud plus haut que ce rang
+   est traversé, chaque nœud du rang est gardé, et un nœud sans descendant à ce rang
+   (ou plus bas que lui) reste tel quel, pour qu'aucune espèce ne disparaisse. */
+function branchesAuNiveau(n, cible) {
+  const ci = NIVEAUX_ARBRE.indexOf(cible);
+  const aplatir = c => {
+    const a = etat.ancetres.get(c.id);
+    const r = NIVEAUX_ARBRE.indexOf(a ? a.rang : '');
+    if (r >= ci && r >= 0) return [c];
+    const sous = [...c.enfants.values()].flatMap(aplatir);
+    return sous.length ? sous : [c];
+  };
+  return [...n.enfants.values()].flatMap(aplatir);
+}
+
 function panneauArbre() {
   if (!etat.arbre) return '';
-  const racines = ordonnerBranches([...etat.arbre.enfants.values()]);
+  const racines = ordonnerBranches(arbreRang
+    ? branchesAuNiveau(etat.arbre, arbreRang) : [...etat.arbre.enfants.values()]);
   const info = infoNoeud(etat.arbre);
   return `<aside class="arbre">
-    <div class="entete">${t('taxonomie')}</div>
+    <div class="entete entete-rang">${t('taxonomie')}
+      <select id="f-rang" aria-label="${echap(t('taxonomie'))}">
+        <option value="">${echap(majuscule(t('tout')))}</option>
+        ${['class','order','family','genus'].map(r =>
+          `<option value="${r}"${arbreRang === r ? ' selected' : ''}>${echap(majuscule(NOM_RANG[r] || r))}</option>`).join('')}
+      </select>
+    </div>
     <div class="n-ligne${vue.noeud === null ? ' sel' : ''}">
       <button class="n-plier creux"></button>
       <button class="n-nom${info.latin ? ' lat' : ''}" data-noeud="">${etat.arbre.id
@@ -480,6 +552,7 @@ function panneauArbre() {
 function brancherArbre(racine, redessiner) {
   const hote = $(racine);
   if (!hote) return;
+  hote.querySelector('#f-rang')?.addEventListener('change', e => { arbreRang = e.target.value; redessiner(); });
   hote.querySelectorAll('.n-nom').forEach(b => {
     b.addEventListener('click', () => {
       const id = b.dataset.noeud ? +b.dataset.noeud : null;
@@ -587,7 +660,14 @@ function construireArbre() {
 
   const compresser = n => {
     let enfants = n.enfants;
-    while (enfants.size === 1) enfants = [...enfants.values()][0].enfants;
+    // Un nœud à enfant unique n'est sauté que s'il n'a pas de rang de l'échelle fixe : sinon une
+    // famille qui n'a qu'un genre disparaissait de l'arbre, et le regroupement par famille la perdait.
+    while (enfants.size === 1) {
+      const unique = [...enfants.values()][0];
+      const rang = etat.ancetres.get(unique.id)?.rang;
+      if (NIVEAUX_ARBRE.includes(rang)) break;
+      enfants = unique.enfants;
+    }
     const sortie = new Map();
     enfants.forEach(c => { const k = compresser(c); sortie.set(k.id, k); });
     return { id:n.id, n:n.n, enfants:sortie };

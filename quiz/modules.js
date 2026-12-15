@@ -168,28 +168,51 @@ function quizAccepte(e, n) {
 }
 
 /* ---------- Propositions ----------
-   4 : 1 du même genre, 1 de la même famille (autre genre), 1 d'une autre famille.
-   8 : 2 du même genre, 2 de la même famille (autre genre), 2 d'une autre famille, 1 au hasard. */
+   Pour chaque question, la composition des leurres est tirée au hasard : un nombre d'espèces du
+   même genre, un nombre d'un autre genre de la même famille, et le reste pris au hasard parmi
+   les autres espèces. Les bornes : 4 propositions (3 leurres) ou 8 (7 leurres). Quand un groupe
+   ne compte pas assez d'espèces, le reste est complété au hasard. */
+const quizEntier = (min, max) => min + Math.floor(Math.random() * (max - min + 1));
+
 function quizPropositions(e, n) {
   const g = quizGenre(e), f = quizFamille(e);
-  const base = etat.especes.filter(x => x.id !== e.id && x.nZone > 0 && RANGS_ESPECE.has(x.rang) && x.nom !== e.nom);
+  // Leurres : toutes les espèces de l'inventaire, même non vues dans la zone (un même genre
+  // compte souvent peu d'espèces vues localement). Sans cela, les 2 ou 3 leurres du même genre sont rares.
+  const base = etat.especes.filter(x => x.id !== e.id && RANGS_ESPECE.has(x.rang) && x.nom !== e.nom);
   const dansGenre = x => !!g && (x.anc || []).includes(g.id);
   const dansFam = x => !!f && (x.anc || []).includes(f.id);
-  const plan = n >= 8 ? { g:2, f:2, a:2 } : { g:1, f:1, a:1 };
+  const leurresN = n - 1;
+  const borne = n >= 8 ? 3 : 2;
+  const kg = quizEntier(0, Math.min(leurresN, borne));
+  const kf = quizEntier(0, Math.min(leurresN - kg, borne));
   const memeGenre = quizMelanger(base.filter(dansGenre));
   const memeFam = quizMelanger(base.filter(x => dansFam(x) && !dansGenre(x)));
-  const autreFam = quizMelanger(base.filter(x => !dansFam(x)));
   const prises = new Set(), leurres = [];
   const prendre = (liste, k) => {
     for (const x of liste) {
-      if (k <= 0 || leurres.length >= n - 1) break;
+      if (k <= 0 || leurres.length >= leurresN) break;
       if (!prises.has(x.id)) { prises.add(x.id); leurres.push(x); k--; }
     }
   };
-  prendre(memeGenre, plan.g);
-  prendre(memeFam, plan.f);
-  prendre(autreFam, plan.a);
-  prendre(quizMelanger(base), n - 1 - leurres.length);   // complément (ou la leurre au hasard)
+  // Un groupe de leurres du même genre, qui n'est pas celui de la bonne réponse : parfois, les
+  // leurres forment entre eux un genre à part, aucun n'étant la réponse.
+  const parGenre = new Map();
+  for (const x of base) {
+    if (dansGenre(x)) continue;
+    const gId = (x.anc || []).find(id => { const a = etat.ancetres.get(id); return a && a.rang === 'genus'; });
+    if (gId == null) continue;
+    if (!parGenre.has(gId)) parGenre.set(gId, []);
+    parGenre.get(gId).push(x);
+  }
+  const groupes = [...parGenre.values()].filter(l => l.length >= 2);
+  if (groupes.length && Math.random() < 0.5) {
+    const groupe = quizMelanger(groupes[Math.floor(Math.random() * groupes.length)]);
+    prendre(groupe, quizEntier(2, Math.min(leurresN, borne)));
+  } else {
+    prendre(memeGenre, kg);
+    prendre(memeFam, kf);
+  }
+  prendre(quizMelanger(base), leurresN - leurres.length);   // le reste, au hasard
   return quizMelanger([e, ...leurres]);
 }
 
@@ -360,6 +383,7 @@ async function dessinerQuestion() {
         <button class="discret" id="q-retour">← Paramètres</button>
         <span class="quiz-compteur">Question ${i + 1} / ${n}</span>
         <span class="quiz-score">Score : ${quizScore}</span>
+        ${quizResultats.filter(Boolean).length === n ? '<button class="primaire" id="q-bilan-direct">Bilan ›</button>' : ''}
       </div>
       <div class="quiz-photos" id="q-photos"><p class="quiz-chargement">Chargement des photos…</p></div>
       <section class="quiz-reponse-cadre" aria-label="Réponse">
@@ -372,6 +396,8 @@ async function dessinerQuestion() {
       </div>
     </div>`;
   $('#q-retour').addEventListener('click', () => { quizTirage = null; quizQuestions = []; dessinerQuiz(); });
+  const bd = $('#q-bilan-direct');
+  if (bd) bd.addEventListener('click', () => { quizIndex = n; dessinerQuestion(); });
   $('#q-prec').addEventListener('click', () => { quizIndex--; dessinerQuestion(); });
   $('#q-suiv').addEventListener('click', () => {
     if (quizIndex >= n - 1) { quizIndex = n; dessinerQuestion(); return; }

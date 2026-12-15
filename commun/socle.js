@@ -1503,8 +1503,8 @@ function demarrer(etapesDuSite = []) {
     },
     () => dessinerJetons(),
     () => {
-      brancher('#ouvrir-carte', 'click', ouvrirSelecteur);
-      brancher('#fermer-carte', 'click', () => { $('#selecteur').hidden = true; });
+      // L'icône ouvre et referme le sous-menu Lieux.
+      brancher('#ouvrir-carte', 'click', () => { if (!$('#selecteur').hidden) $('#selecteur').hidden = true; else ouvrirSelecteur(); });
       brancher('#zone-vue', 'click', () => {
         if (!carteLieu) return;
         const b = carteLieu.getBounds();
