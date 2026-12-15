@@ -223,7 +223,7 @@ function quizPropositions(e, n) {
     parGenre.get(gId).push(x);
   }
   const groupes = [...parGenre.values()].filter(l => l.length >= 2);
-  if (groupes.length && leurresN >= 3 && Math.random() < 0.18) {
+  if (groupes.length && leurresN >= 3 && Math.random() < 0.35) {
     const groupe = quizMelanger(groupes[Math.floor(Math.random() * groupes.length)]);
     prendre(groupe, Math.min(leurresN - 1, 2 + quizTiragePondere([2, 1])));   // 2 ou 3
   }
