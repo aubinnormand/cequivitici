@@ -174,6 +174,23 @@ function quizAccepte(e, n) {
    ne compte pas assez d'espèces, le reste est complété au hasard. */
 const quizEntier = (min, max) => min + Math.floor(Math.random() * (max - min + 1));
 
+/* Tirage pondéré : renvoie k avec la probabilité weights[k] (les poids n'ont pas à faire 1). */
+function quizTiragePondere(poids) {
+  const total = poids.reduce((a, b) => a + b, 0);
+  let r = Math.random() * total;
+  for (let k = 0; k < poids.length; k++) { r -= poids[k]; if (r < 0) return k; }
+  return poids.length - 1;
+}
+
+/* Composition des leurres. Les valeurs proches de vos règles sont les plus probables, mais aucune
+   n'est fixe : sinon le motif finit par être repéré.
+   4 propositions (3 leurres) : même genre, même famille (autre genre), autre famille.
+   8 propositions (7 leurres) : 2, 2, 2, puis 1 au hasard — chaque nombre varie autour de sa cible. */
+const QUIZ_POIDS = {
+  4: { genre: [1, 5, 2], famille: [1, 5, 2] },
+  8: { genre: [1, 3, 4, 2], famille: [1, 3, 4, 2], autre: [1, 2, 4, 2] },
+};
+
 function quizPropositions(e, n) {
   const g = quizGenre(e), f = quizFamille(e);
   // Leurres : toutes les espèces de l'inventaire, même non vues dans la zone.
@@ -181,14 +198,12 @@ function quizPropositions(e, n) {
   const dansGenre = x => !!g && (x.anc || []).includes(g.id);
   const dansFam = x => !!f && (x.anc || []).includes(f.id);
   const leurresN = n - 1;
-  const borne = n >= 8 ? 3 : 2;
+  const poids = QUIZ_POIDS[n >= 8 ? 8 : 4];
+
   const memeGenre = quizMelanger(base.filter(dansGenre));
   const memeFam = quizMelanger(base.filter(x => dansFam(x) && !dansGenre(x)));
-  // Le même genre et la même famille passent en premier : ils sont presque toujours disponibles.
-  // Le nombre tiré reste aléatoire, mais vaut au moins 1 quand un voisin existe (sauf rare cas).
-  const tirer = (dispo) => dispo > 0 ? (Math.random() < 0.8 ? quizEntier(1, Math.min(dispo, borne)) : 0) : 0;
-  const kg = tirer(memeGenre.length);
-  const kf = tirer(Math.min(memeFam.length, leurresN - kg));
+  const autreFam = quizMelanger(base.filter(x => !dansFam(x)));
+
   const prises = new Set(), leurres = [];
   const prendre = (liste, k) => {
     for (const x of liste) {
@@ -196,9 +211,9 @@ function quizPropositions(e, n) {
       if (!prises.has(x.id)) { prises.add(x.id); leurres.push(x); k--; }
     }
   };
-  prendre(memeGenre, kg);
-  prendre(memeFam, kf);
-  // Un groupe de leurres d'un autre genre (ni celui de la réponse) : parfois, il complète les places.
+
+  // Piège : deux ou trois leurres d'un même genre qui n'est PAS celui de la réponse. Tiré d'abord,
+  // pour que la place soit réservée même quand les autres catégories sont nombreuses.
   const parGenre = new Map();
   for (const x of base) {
     if (dansGenre(x)) continue;
@@ -208,11 +223,19 @@ function quizPropositions(e, n) {
     parGenre.get(gId).push(x);
   }
   const groupes = [...parGenre.values()].filter(l => l.length >= 2);
-  const restant = leurresN - leurres.length;
-  if (restant > 1 && groupes.length && Math.random() < 0.5) {
+  if (groupes.length && leurresN >= 3 && Math.random() < 0.18) {
     const groupe = quizMelanger(groupes[Math.floor(Math.random() * groupes.length)]);
-    prendre(groupe, quizEntier(2, Math.min(restant, borne)));
+    prendre(groupe, Math.min(leurresN - 1, 2 + quizTiragePondere([2, 1])));   // 2 ou 3
   }
+
+  // Le reste : même genre, même famille (autre genre), autre famille, selon les poids.
+  const restant = leurresN - leurres.length;
+  let kg = Math.min(quizTiragePondere(poids.genre), memeGenre.length, restant);
+  let kf = Math.min(quizTiragePondere(poids.famille), memeFam.length, restant - kg);
+  let ka = poids.autre ? Math.min(quizTiragePondere(poids.autre), autreFam.length, restant - kg - kf) : 0;
+  prendre(memeGenre, kg);
+  prendre(memeFam, kf);
+  prendre(autreFam, ka);
   prendre(quizMelanger(base), leurresN - leurres.length);   // le reste, au hasard
   return quizMelanger([e, ...leurres]);
 }
