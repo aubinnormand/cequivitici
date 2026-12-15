@@ -532,6 +532,13 @@ function dessinerBilanFinal() {
   v.innerHTML = `
     <div class="quiz-question">
       <h2 class="quiz-titre">Bilan du quiz</h2>
+      <div class="quiz-nav quiz-nav-haut">
+        <button class="discret" id="q-revoir">‹ Revoir les questions</button>
+        <span class="quiz-nav-droite">
+          <button class="discret" id="q-nouveaux">Nouveau paramétrage</button>
+          <button class="primaire" id="q-recommencer">Recommencer</button>
+        </span>
+      </div>
       <div class="quiz-bilan-final" style="background:linear-gradient(135deg, ${coul.c}, ${coul.clair}); color:#fff">
         <div class="quiz-score-grand"><strong>${quizScore}</strong><span>sur ${max} points · ${pct} %</span></div>
         <div class="quiz-repartition">
@@ -543,13 +550,6 @@ function dessinerBilanFinal() {
       </div>
       <p class="note">Clique sur une espèce pour la voir sur iNaturalist.</p>
       <ol class="quiz-liste-bilan">${lignes}</ol>
-      <div class="quiz-nav">
-        <button class="discret" id="q-revoir">‹ Revoir les questions</button>
-        <span class="quiz-nav-droite">
-          <button class="discret" id="q-nouveaux">Nouveau paramétrage</button>
-          <button class="primaire" id="q-recommencer">Recommencer</button>
-        </span>
-      </div>
     </div>`;
   $('#q-revoir').addEventListener('click', () => { quizIndex = 0; dessinerQuestion(); });
   $('#q-nouveaux').addEventListener('click', () => { quizTirage = null; quizQuestions = []; dessinerQuiz(); });
