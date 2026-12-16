@@ -305,6 +305,7 @@ Object.entries({
   doN_kingdom:{fr:"Partir du règne", en:"Start from the kingdom", es:"Partir del reino", it:"Parti dal regno", de:"Vom Reich ausgehen", pt:"Partir do reino"},
   doN_phylum:{fr:"Partir de l'embranchement", en:"Start from the phylum", es:"Partir del filo", it:"Parti dal phylum", de:"Vom Stamm ausgehen", pt:"Partir do filo"},
   doN_class:{fr:"Partir de la classe", en:"Start from the class", es:"Partir de la clase", it:"Parti dalla classe", de:"Von der Klasse ausgehen", pt:"Partir da classe"},
+  doN_actuel:{fr:"Partir du rang actuel", en:"Start from the current rank", es:"Partir del rango actual", it:"Parti dal rango attuale", de:"Vom aktuellen Rang ausgehen", pt:"Partir do nível atual"},
   doN_order:{fr:"Partir de l'ordre", en:"Start from the order", es:"Partir del orden", it:"Parti dall'ordine", de:"Von der Ordnung ausgehen", pt:"Partir da ordem"},
   doN_family:{fr:"Partir de la famille", en:"Start from the family", es:"Partir de la familia", it:"Parti dalla famiglia", de:"Von der Familie ausgehen", pt:"Partir da família"},
   doN_genus:{fr:"Partir du genre", en:"Start from the genus", es:"Partir del género", it:"Parti dal genere", de:"Von der Gattung ausgehen", pt:"Partir do género"},

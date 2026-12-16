@@ -277,12 +277,16 @@ function dessinerDepart() {
    apparaissait deux fois au même endroit. */
 let departEnVue = false;
 
+/* « Mon observation » : une vignette rangée sous la taxonomie (le cadre de l'arbre), visible
+   dès qu'un départ a des photos. Elle est déplacée à chaque rendu de l'arbre. */
 function dessinerFlottant() {
   const b = $('#do-flottant');
   if (!b) return;
   const o = depart && depart.fiche, photos = (o && o.photos) || [];
-  b.hidden = !photos.length || departEnVue;
-  if (!photos.length) { b.innerHTML = ''; return; }
+  const arbre = $('.vue.actif .arbre') || $('.arbre');
+  if (!photos.length || !arbre) { b.hidden = true; if (!photos.length) b.innerHTML = ''; return; }
+  arbre.appendChild(b);
+  b.hidden = false;
   b.innerHTML = `<img src="${echap(photos[0].replace('/medium.', '/small.'))}" alt="">
     <span>${t('doFlottant', photos.length)}</span>`;
 }
@@ -340,7 +344,10 @@ const NIVEAUX_DEPART = { kingdom:70, phylum:60, class:50, order:40, family:30, g
 function groupeDepart() {
   const d = depart, tx = d && d.fiche && d.fiche.taxon;
   if (!tx) return null;
-  const voulu = NIVEAUX_DEPART[$('#do-niveau') ? $('#do-niveau').value : 'order'] || 40;
+  const niveau = $('#do-niveau') ? $('#do-niveau').value : 'actuel';
+  // « Partir du rang actuel » : le groupe est le taxon proposé lui-même.
+  if (niveau === 'actuel') return { id:tx.id, nom:tx.preferred_common_name || tx.name, sci:tx.name };
+  const voulu = NIVEAUX_DEPART[niveau] || 40;
   if ((tx.rank_level || 0) >= voulu)
     return { id:tx.id, nom:tx.preferred_common_name || tx.name, sci:tx.name };
   // Le plus proche ancêtre au moins aussi large que le niveau voulu.
@@ -460,11 +467,16 @@ function oublierDepart() {
   dessinerDepart();
 }
 
+/* « Utiliser » lit d'abord l'observation si un lien est saisi, puis applique le départ. */
+async function utiliserDepart() {
+  if (idObservation($('#do-lien').value)) await lireObservation();
+  appliquerDepart();
+}
+
 function brancherDepart() {
-  brancher('#do-lire', 'click', lireObservation);
-  brancher('#do-lien', 'keydown', e => { if (e.key === 'Enter') lireObservation(); });
+  brancher('#do-lien', 'keydown', e => { if (e.key === 'Enter') utiliserDepart(); });
   brancher('#do-point', 'click', ouvrirCarteDepart);
-  brancher('#do-appliquer', 'click', appliquerDepart);
+  brancher('#do-appliquer', 'click', utiliserDepart);
   document.addEventListener('click', e => {
     if (depart && e.target.closest('.jeton button[data-type="zone"]')) oublierDepart();
   });

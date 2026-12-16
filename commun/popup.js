@@ -23,10 +23,16 @@ async function photosFiche(id) {
   const cle = ficheCle(id, 'photos');
   if (FICHE_CACHE.has(cle)) return FICHE_CACHE.get(cle);
   // 30 observations par requête : les photos en prennent quatre, les positions servent à cadrer la carte.
+  // Une page tirée au hasard parmi les observations (et non les plus votées, souvent atypiques).
   const p = { taxon_id:id, photos:'true', captive:'false', verifiable:'true',
-              per_page:30, order_by:'votes', locale:langue };
+              per_page:30, order_by:'created_at', locale:langue };
   p.quality_grade = paramQualite(etat.qualite);
-  const d = await appel('/observations', p, false, true);
+  let d = await appel('/observations', { ...p, page:1 }, false, true);
+  const pages = Math.min(10, Math.ceil((d.total_results || 0) / 30));
+  if (pages > 1) {
+    const page = 1 + Math.floor(Math.random() * pages);
+    if (page !== 1) d = await appel('/observations', { ...p, page }, false, true);
+  }
   const vues = new Set(), liste = [], points = [];
   let nom = '', nomFr = '';
   for (const o of d.results || []) {
@@ -271,7 +277,13 @@ async function ouvrirFiche(id, nom) {
     $('#fiche-uicn').innerHTML = code ? pastilleIUCN(code) : '';
   })).catch(() => {});
 
-  compteFiche(id).then(pret(c => {
+  // Espèce de l'inventaire : ses comptages sont déjà connus, aucune requête n'est nécessaire.
+  const localCompte = etat.especes.find(e => e.id === id);
+  const compteP = localCompte && localCompte.nMonde != null
+    ? Promise.resolve({ monde: localCompte.nMonde,
+                        zone: (etat.zone || etat.lieux.length) ? (localCompte.nZone ?? 0) : null })
+    : compteFiche(id);
+  compteP.then(pret(c => {
     const txt = [`${nb(c.monde || 0)} ${t('ficheMonde')}`];
     if (c.zone !== null && c.zone !== undefined) txt.push(`${nb(c.zone)} ${t('ficheZone')}`);
     // Responsabilité : même calcul que l'onglet Responsabilité quand l'espèce est dans l'inventaire,

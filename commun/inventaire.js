@@ -553,6 +553,7 @@ function brancherArbre(racine, redessiner) {
   const hote = $(racine);
   if (!hote) return;
   hote.querySelector('#f-rang')?.addEventListener('change', e => { arbreRang = e.target.value; redessiner(); });
+  if (typeof dessinerFlottant === 'function') dessinerFlottant();   // remet la vignette sous l'arbre
   hote.querySelectorAll('.n-nom').forEach(b => {
     b.addEventListener('click', () => {
       const id = b.dataset.noeud ? +b.dataset.noeud : null;

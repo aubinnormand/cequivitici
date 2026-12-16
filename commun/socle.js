@@ -1005,7 +1005,7 @@ const GROUPES_SUGGERES = [
   ['Aves', 'Oiseaux', '🐦'], ['Mammalia', 'Mammifères', '🦔'], ['Amphibia', 'Amphibiens', '🐸'],
   ['Reptilia', 'Reptiles', '🦎'], ['Mollusca', 'Mollusques', '🐌'], ['Insecta', 'Insectes', '🐝'],
   ['Odonata', 'Libellules', '🦟'], ['Papilionoidea', 'Papillons', '🦋'], ['Arachnida', 'Arachnides', '🕷️'],
-  ['Plantae', 'Plantes', '🌿'], ['Fungi', 'Champignons', '🍄'], ['Chromista', 'Autres formes de vie', '🦠'],
+  ['Tracheophyta', 'Plantes', '🌿'], ['Fungi', 'Champignons', '🍄'], ['Chromista', 'Autres formes de vie', '🦠'],
 ];
 
 function dessinerGroupesSuggeres() {

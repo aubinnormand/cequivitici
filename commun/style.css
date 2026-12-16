@@ -1023,12 +1023,13 @@ header.accueil .sub{font-size:17px; max-width:62ch; margin-top:16px}
 .do-photos button:hover img{transform:scale(1.05)}
 .do-nb{position:absolute; right:6px; bottom:6px; padding:2px 7px; border-radius:999px; background:rgba(20,35,28,.72);
   color:#fff; font-family:'IBM Plex Mono',monospace; font-size:10.5px}
-#do-flottant{position:fixed; left:16px; bottom:16px; z-index:900; display:flex; align-items:center; gap:8px;
-  padding:4px 12px 4px 4px; border:1px solid var(--trait); border-radius:999px; background:var(--carte);
-  box-shadow:0 4px 14px rgba(20,35,28,.18); cursor:zoom-in; font-size:12.5px; color:var(--encre)}
+#do-flottant{position:fixed; left:16px; bottom:16px; z-index:900; display:flex; align-items:center; gap:10px;
+  padding:5px 14px 5px 5px; border:2px solid var(--accent, #14231C); border-radius:999px; background:#fff;
+  box-shadow:0 6px 20px rgba(20,35,28,.28); cursor:zoom-in; font-size:14px; font-weight:500; color:var(--encre)}
+#do-flottant:hover{transform:translateY(-2px)}
 #do-flottant[hidden]{display:none}
-#do-flottant img{width:44px; height:44px; border-radius:50%; object-fit:cover; display:block}
-@media(max-width:640px){#do-flottant span{display:none} #do-flottant{padding:4px}}
+#do-flottant img{width:56px; height:56px; border-radius:50%; object-fit:cover; display:block; border:2px solid #fff; box-shadow:0 0 0 2px var(--accent, #14231C)}
+@media(max-width:640px){#do-flottant span{font-size:13px} #do-flottant{padding:4px 10px 4px 4px}}
 .colonne.reference{border-color:var(--accent); box-shadow:0 0 0 2px color-mix(in srgb, var(--accent) 18%, transparent)}
 .colonne.reference .defile img{cursor:zoom-in}
 .cp-plus{padding:6px 8px; text-align:center}
@@ -1227,3 +1228,11 @@ nav.onglets{margin-top:20px}
 .fiche-photos a.fiche-photo{display:block}
 .fiche-photos a.fiche-photo img{width:100%; aspect-ratio:1 / 1; object-fit:cover; border-radius:8px; display:block; transition:opacity .15s}
 .fiche-photos a.fiche-photo:hover img{opacity:.85}
+
+/* « Mon observation » sous la taxonomie : vignette dans le cadre de l'arbre, sans position fixe */
+.arbre #do-flottant{position:static; width:100%; margin-top:12px; border-radius:12px; box-shadow:none; padding:6px 10px 6px 6px; font-size:13px; cursor:zoom-in}
+.arbre #do-flottant img{width:44px; height:44px}
+.arbre #do-flottant:hover{transform:none}
+
+/* La taxonomie (et la vignette « Mon observation » qu'elle porte) reste visible pendant le défilement */
+.expl > .arbre, aside.arbre{position:sticky; top:12px; align-self:start; max-height:calc(100vh - 24px); overflow:auto}
