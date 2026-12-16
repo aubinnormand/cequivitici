@@ -315,7 +315,7 @@ function enregistrer() {
   surBase('readwrite', st => st.put({
     cle: cleInventaire(), date: Date.now(),
     // De quoi rejouer la sélection telle quelle depuis le panneau de mémoire.
-    lieux: etat.lieux, taxons: etat.taxons, zone: etat.zone, reference: etat.reference,
+    lieux: etat.lieux, taxons: etat.taxons, projets: etat.projets, zone: etat.zone, reference: etat.reference,
     especes: etat.especes, ancetres: [...etat.ancetres],
     refFaite: etat.refFaite,
     seriesCache: etat.seriesCache, tronque: etat.tronque,
@@ -492,7 +492,7 @@ async function listerMemoire() {
   await nommerDepuisCle(liste);
 
   cible.innerHTML = liste.map((d, i) => {
-    const noms = [...(d.lieux || []).map(l => l.nom), ...(d.taxons || []).map(x => x.nom)];
+    const noms = [...(d.lieux || []).map(l => l.nom), ...(d.taxons || []).map(x => x.nom), ...(d.projets || []).map(p => p.nom)];
     if (d.zone) noms.push(t('zoneTracee') + ' ' + coinsZone(d.zone));
     return `<div class="ligne">
       <div class="quoi">
@@ -503,7 +503,7 @@ async function listerMemoire() {
       </div>
       <div style="flex:none">
         ${(noms.length || d.zone) ? `<a class="discret" data-ouvrir="${i}" href="${echap(adresseDe({
-          lieux:d.lieux, taxons:d.taxons, zone:d.zone, reference:d.reference, qualite:niveauDeCle(d)
+          lieux:d.lieux, taxons:d.taxons, projets:d.projets, zone:d.zone, reference:d.reference, qualite:niveauDeCle(d)
         }))}">${t('memOuvrir')}</a>` : ''}
         <button class="discret" data-oublier="${i}">${t('memOublier')}</button>
       </div>
@@ -516,7 +516,7 @@ async function listerMemoire() {
     if (ev.button !== 0 || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey) return;
     ev.preventDefault();
     const d = liste[+b.dataset.ouvrir];
-    etat.lieux = d.lieux || []; etat.taxons = d.taxons || [];
+    etat.lieux = d.lieux || []; etat.taxons = d.taxons || []; etat.projets = d.projets || [];
     etat.zone = d.zone || null; etat.reference = d.reference || null;
     // Le niveau fait partie de l'identité de l'inventaire : l'ouvrir, c'est l'adopter.
     etat.qualite = niveauDeCle(d);
@@ -698,6 +698,9 @@ window.addEventListener('popstate', () => location.reload());
 
 const etat = {
   lieux: [], taxons: [], projets: [],
+  enCours: false,           // un chargement est en cours
+  cleChargee: null,         // clé de l'inventaire effectivement chargé (null = rien de valide)
+  interrompu: false,        // le dernier chargement a été arrêté par Stop
   pseudo: null,             // compte iNaturalist, pour les outils qui lisent une liste
   qualite: 'research',      // 'research' = validées | 'toutes'
   panier: [],               // espèces retenues pour la comparaison
@@ -829,8 +832,32 @@ function arreterTout() {
   generation++;
   viderFiles();
   for (const m of MODULES) if (m.arreter) essayer(m, 'arreter', m.arreter);
-  $('#lancer').disabled = false;
+  etat.enCours = false;
+  etat.interrompu = true;
+  etat.cleChargee = null;          // un chargement arrêté n'est pas un inventaire chargé
+  majBoutonCharger();
   progression(t('mArret'), null);
+}
+
+/* Code couleur du bouton Charger :
+   vert « Charger l'inventaire » : à faire ; gris « Inventaire chargé » : fait ;
+   jaune « Chargement… » : en cours (avec Stop) ; rouge « Charger l'inventaire » : interrompu. */
+function majBoutonCharger() {
+  const b = $('#lancer');
+  if (!b) return;
+  const stop = $('#stop');
+  if (etat.enCours) {
+    b.textContent = t('chargement');
+    b.disabled = true;
+    b.className = 'primaire bouton-encours';
+    if (stop) stop.hidden = false;
+    return;
+  }
+  if (stop) stop.hidden = true;
+  const charge = !!etat.cleChargee && etat.cleChargee === cleInventaire() && etat.especes.length > 0;
+  b.textContent = t(charge ? 'invCharge' : 'charger');
+  b.disabled = !peutCharger();
+  b.className = 'primaire ' + (charge ? 'bouton-ok' : etat.interrompu ? 'bouton-interrompu' : 'bouton-attente');
 }
 
 function progression(texte, pct) {
@@ -1059,7 +1086,7 @@ function dessinerJetons() {
   if ($('#j-pseudo')) rendre(etat.pseudo ? [etat.pseudo] : [], '#j-pseudo', 'pseudo');
   const pret = peutCharger();
   $('#lancer').disabled = !pret;
-  $('#lancer').textContent = etat.charge && etat.especes.length ? t('invCharge') : t('charger');
+  majBoutonCharger();
   document.body.classList.toggle('attente', !etat.charge);
   if (!etat.charge) $('#etat').textContent = t(pret ? 'pret' : messageAttente());
 }

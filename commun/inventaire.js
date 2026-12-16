@@ -45,6 +45,10 @@ async function chargerMaintenant(neuf = false) {
   retenirSelection();                // les autres outils reprendront la même zone
   $('#lancer').disabled = true;
   etat.charge = true;
+  etat.enCours = true;
+  etat.interrompu = false;
+  etat.cleChargee = null;
+  majBoutonCharger();
   document.body.classList.remove('attente');
   reinitialiser();
   majURL(true);
@@ -54,6 +58,9 @@ async function chargerMaintenant(neuf = false) {
        périmé serait réécrit par-dessus le nouveau si celui-ci échouait à mi-chemin. */
     if (neuf) { try { await surBase('readwrite', st => st.delete(cleInventaire())); } catch (e) {} }
     if (!neuf && await restaurer(gen)) {
+      etat.enCours = false;
+      etat.cleChargee = cleInventaire();   // inventaire retrouvé en mémoire : il est chargé
+      majBoutonCharger();
       /* Inventaire retrouvé en mémoire. Il peut lui manquer des pièces — effectifs de
          référence, phénologie, statut d'introduction — si la session précédente n'était pas
          allée jusqu'au bout ou si l'enregistrement date d'avant leur ajout. On complète en
@@ -123,8 +130,14 @@ async function completer(gen, manquantSeulement = false) {
       fait = true;
     }
     if (fait) { progression(t('mComplet'), null); enregistrer(); }
+    etat.enCours = false;
+    etat.cleChargee = fait ? cleInventaire() : null;
+    majBoutonCharger();
   } catch (e) {
     if (e instanceof Annule) return;
+    etat.enCours = false;
+    etat.cleChargee = null;
+    majBoutonCharger();
     const m = String((e && e.message) || e);
     progression(/Failed to fetch|NetworkError|Load failed/.test(m)
       ? t('mReseau') : t('mEchec', m), null);

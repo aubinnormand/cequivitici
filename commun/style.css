@@ -1236,3 +1236,21 @@ nav.onglets{margin-top:20px}
 
 /* La taxonomie (et la vignette « Mon observation » qu'elle porte) reste visible pendant le défilement */
 .expl > .arbre, aside.arbre{position:sticky; top:12px; align-self:start; max-height:calc(100vh - 24px); overflow:auto}
+
+.do-actions{justify-content:flex-end}
+
+/* Code couleur des boutons de chargement et d'Utiliser :
+   vert = à faire · gris = fait · jaune = en cours · rouge = interrompu */
+#lancer.bouton-attente, #do-appliquer.bouton-attente{background:#2E8B57 !important; border-color:#2E8B57 !important; color:#fff !important}
+#lancer.bouton-ok, #do-appliquer.bouton-ok{background:#8A948E !important; border-color:#8A948E !important; color:#fff !important}
+#lancer.bouton-encours{background:#E0B81E !important; border-color:#E0B81E !important; color:#14231C !important}
+#lancer.bouton-interrompu{background:#C0392B !important; border-color:#C0392B !important; color:#fff !important}
+#lancer:disabled{opacity:.7}
+
+/* Volet Mémoire : espaces entre le texte et les cadres (inventaires et liste du compte) */
+#memoire{padding:12px 16px}
+#memoire .memoire-deux{padding:0}
+#memoire .colonne{padding:12px 14px; border:1px solid var(--trait); border-radius:var(--r); background:var(--carte)}
+#memoire .ligne{padding:10px 0; gap:16px}
+#memoire .quoi{padding-right:4px}
+#memoire .colonne > div:not(.tit){margin-top:4px}

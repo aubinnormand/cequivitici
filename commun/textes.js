@@ -821,6 +821,7 @@ Object.entries({
   ficheSsp:{fr:"ssp.",en:"ssp.",es:"ssp.",it:"ssp.",de:"ssp.",pt:"ssp."},
   ficheResp:{fr:"responsabilité",en:"responsibility",es:"responsabilidad",it:"responsabilità",de:"Verantwortung",pt:"responsabilidade"},
   invCharge:{fr:"Inventaire chargé",en:"Inventory loaded",es:"Inventario cargado",it:"Inventario caricato",de:"Bestand geladen",pt:"Inventário carregado"},
+  chargement:{fr:"Chargement…",en:"Loading…",es:"Cargando…",it:"Caricamento…",de:"Wird geladen…",pt:"A carregar…"},
   outilQuiz:{fr:"Quiz",en:"Quiz",es:"Quiz",it:"Quiz",de:"Quiz",pt:"Quiz"},
   descQuiz:{fr:"Reconnais les espèces d'un territoire ou d'un projet, à partir de leurs photos.",en:"Recognise the species of your area: photos, hints, and a score to track your progress.",es:"Reconoce las especies de tu territorio: fotos, pistas y una puntuación para seguir tu progreso.",it:"Riconosci le specie del tuo territorio: foto, indizi e un punteggio per seguire i progressi.",de:"Erkenne die Arten deines Gebiets: Fotos, Hinweise und eine Punktzahl für deinen Fortschritt.",pt:"Reconheça as espécies do seu território: fotos, pistas e uma pontuação para acompanhar o progresso."},
   memCompte:{fr:"Compte iNat",en:"iNat account",es:"Cuenta iNat",it:"Account iNat",de:"iNat-Konto",pt:"Conta iNat"},

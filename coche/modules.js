@@ -28,9 +28,9 @@ let cocheTri = 'obs';
 const SEUIL_MONDE = 10;
 const COCHE_PAR_PAGE = 200;
 
-/* Il faut un compte ET une zone : sans compte il n'y a rien à soustraire, sans zone rien
-   dont soustraire. Le bouton reste éteint tant que les deux ne sont pas là. */
-peutCharger = () => !!(etat.pseudo && (etat.lieux.length || etat.taxons.length || etat.zone));
+/* Il faut un compte ET un périmètre (lieu, zone, groupe ou projet) : sans compte il n'y a rien à
+   soustraire, sans périmètre rien dont soustraire. Un projet suffit à lui seul. */
+peutCharger = () => !!(etat.pseudo && (etat.lieux.length || etat.taxons.length || etat.zone || etat.projets.length));
 messageAttente = () => etat.pseudo ? 'choisirLieu' : 'choisirCompte';
 
 /* Le groupe de haut niveau d'une espèce : sa classe quand elle en a une, sinon le rang

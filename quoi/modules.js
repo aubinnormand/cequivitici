@@ -326,7 +326,7 @@ async function lireObservation() {
       obs:o.id, point, date, rayon:null, lignee,
       fiche:{ id:o.id, taxon:tx || null, date, lieu:o.place_guess || '', floute, photos }
     };
-    if (date) $('#do-date').value = date;
+    if (date && $('#do-date')) $('#do-date').value = date;
     depart.groupe = groupeDepart();
     msg.textContent = '';
     appliquerDepart();
@@ -434,10 +434,11 @@ async function appliquerDepart(onglet) {
     depart.rayon = Math.max(+choix || 50, floute ? 50 : 0);
   }
   depart.applique = true;
+  majBoutonUtiliser();
   etat.zone = { lat:+lat.toFixed(4), lng:+lng.toFixed(4), radius:depart.rayon };
   etat.lieux = [];
   vue.noeud = null; vue.deplies.clear(); taxoNoeud = null;
-  const date = $('#do-date').value || null;
+  const date = (depart && depart.date) || null;   // la date vient de l'observation lue
   depart.date = date;
   dateReference = date && date !== jour(new Date()) ? date : null;
   quandVoir = filtreTempsActif ? dernierQuand : 0;
@@ -467,6 +468,14 @@ function oublierDepart() {
   dessinerDepart();
 }
 
+/* Utiliser : vert quand le départ affiché est appliqué, orange s'il reste à appliquer. */
+function majBoutonUtiliser() {
+  const b = $('#do-appliquer');
+  if (!b) return;
+  const ok = !!(depart && depart.applique);
+  b.className = 'primaire ' + (ok ? 'bouton-ok' : 'bouton-attente');   // gris si appliqué, vert sinon
+}
+
 /* « Utiliser » lit d'abord l'observation si un lien est saisi, puis applique le départ. */
 async function utiliserDepart() {
   if (idObservation($('#do-lien').value)) await lireObservation();
@@ -475,8 +484,11 @@ async function utiliserDepart() {
 
 function brancherDepart() {
   brancher('#do-lien', 'keydown', e => { if (e.key === 'Enter') utiliserDepart(); });
-  brancher('#do-point', 'click', ouvrirCarteDepart);
   brancher('#do-appliquer', 'click', utiliserDepart);
+  // Un changement de lien ou de rayon, pas encore appliqué, repasse le bouton en orange.
+  brancher('#do-lien', 'input', () => { if (depart) { depart.applique = false; } majBoutonUtiliser(); });
+  brancher('#do-rayon', 'change', () => { if (depart) { depart.applique = false; } majBoutonUtiliser(); });
+  majBoutonUtiliser();
   document.addEventListener('click', e => {
     if (depart && e.target.closest('.jeton button[data-type="zone"]')) oublierDepart();
   });
@@ -870,9 +882,8 @@ async function remplirIdentifieurs() {
   const panneau = $('#ids-panneau');
   if (!panneau) return;
   const gen = generation;
-  // Toutes les espèces de l'inventaire : la zone, sans restriction de taxon.
+  // Dans la zone : le lieu, les groupes et le projet de l'inventaire chargé (ses espèces).
   const zone = filtres(true);
-  delete zone.taxon_id;
 
   const charger = async (params, el) => {
     if (!el) return;
@@ -892,8 +903,7 @@ async function remplirIdentifieurs() {
     el.innerHTML = lignes || `<li>${t('idsVide')}</li>`;
   };
   await charger(zone, $('#ids-zone'));
-  // Sélection seulement : cumul des identifications des espèces retenues, partout dans le monde
-  // (sans restriction de zone), puisque la sélection n'est pas liée au lieu.
+  // Sélection seulement : seulement les espèces retenues, sans aucun filtre géographique.
   if (etat.panier.length) await charger({ taxon_id:etat.panier.join(',') }, $('#ids-taxon'));
 
   // Copie de « @identifiant » : un clic, le texte prêt à coller dans un commentaire.
