@@ -265,7 +265,8 @@ function quizEvaluerSaisie(e, texte) {
   if (!n) return { points: 0, niveau: 'faux' };
   if (quizAccepte(e, n)) return { points: 4, niveau: 'espece' };
   const g = quizGenre(e);
-  if (g && n === quizNorm(g.nom)) return { points: 2, niveau: 'genre' };
+  // Genre juste : le premier mot est le genre, même si l'épithète qui suit est fausse.
+  if (g && (n === quizNorm(g.nom) || n.split(' ')[0] === quizNorm(g.nom))) return { points: 2, niveau: 'genre' };
   const f = quizFamille(e);
   if (f && n === quizNorm(f.nom)) return { points: 1, niveau: 'famille' };
   return { points: 0, niveau: 'faux' };
@@ -392,7 +393,6 @@ function dessinerQuiz() {
         <div>
           <span class="tit">Réponse</span>
           <div class="quiz-choix">${radios('q-mode', [['saisie', 'Saisie libre'], ['qcm4', '4 propositions'], ['qcm8', '8 propositions']], r.mode)}</div>
-          <p class="note">Le nom scientifique est toujours accepté.</p>
         </div>
       </div>
       <div class="barre-actions">
@@ -415,6 +415,14 @@ function dessinerQuiz() {
 
 /* ---------- Question ---------- */
 
+/* Une question passée sans réponse vaut 0 point. On ne revient jamais sur une question passée. */
+function quizCloturer(i) {
+  if (!quizResultats[i]) quizResultats[i] = { points: 0, niveau: 'faux', reponse: '' };
+}
+function quizCloturerTout() {
+  quizQuestions.forEach((_, k) => quizCloturer(k));
+}
+
 async function dessinerQuestion() {
   const v = $('#v-quiz');
   if (quizTirage && quizIndex >= quizQuestions.length) { dessinerBilanFinal(); return; }
@@ -425,7 +433,7 @@ async function dessinerQuestion() {
         <button class="discret" id="q-retour">← Paramètres</button>
         <span class="quiz-compteur">Question ${i + 1} / ${n}</span>
         <span class="quiz-score">Score : ${quizScore}</span>
-        ${quizResultats.filter(Boolean).length === n ? '<button class="primaire" id="q-bilan-direct">Bilan ›</button>' : ''}
+        <button class="primaire" id="q-bilan-direct">Bilan ›</button>
       </div>
       <div class="quiz-photos" id="q-photos"><p class="quiz-chargement">Chargement des photos…</p></div>
       <section class="quiz-reponse-cadre" aria-label="Réponse">
@@ -433,15 +441,13 @@ async function dessinerQuestion() {
         <div id="q-reponse"></div>
       </section>
       <div class="quiz-nav">
-        <button class="discret" id="q-prec" ${i === 0 ? 'disabled' : ''}>‹ Précédente</button>
         <button class="primaire" id="q-suiv">${i >= n - 1 ? 'Bilan final ›' : 'Suivante ›'}</button>
       </div>
     </div>`;
   $('#q-retour').addEventListener('click', () => { quizTirage = null; quizQuestions = []; dessinerQuiz(); });
-  const bd = $('#q-bilan-direct');
-  if (bd) bd.addEventListener('click', () => { quizIndex = n; dessinerQuestion(); });
-  $('#q-prec').addEventListener('click', () => { quizIndex--; dessinerQuestion(); });
+  $('#q-bilan-direct').addEventListener('click', () => { quizCloturerTout(); quizIndex = n; dessinerQuestion(); });
   $('#q-suiv').addEventListener('click', () => {
+    quizCloturer(i);   // question passée sans réponse : 0 point
     if (quizIndex >= n - 1) { quizIndex = n; dessinerQuestion(); return; }
     quizIndex++; dessinerQuestion();
   });
@@ -534,7 +540,14 @@ function dessinerReponse(i, e, propositions, deja) {
     valider(i, e, quizEvaluerSaisie(e, txt), txt.trim());
   };
   $('#q-valider').addEventListener('click', saisir);
-  $('#q-saisie').addEventListener('keydown', ev => { if (ev.key === 'Enter') { liste.hidden = true; saisir(); } });
+  // Entrée valide toujours le texte tapé, même quand la liste de suggestions est ouverte.
+  champ.addEventListener('keydown', ev => {
+    if (ev.key !== 'Enter' && ev.keyCode !== 13) return;
+    if (ev.isComposing) return;   // saisie d'un caractère composé : on attend la fin
+    ev.preventDefault();
+    liste.hidden = true;
+    saisir();
+  });
   $('#q-saisie').focus();
 }
 
@@ -597,7 +610,6 @@ function dessinerBilanFinal() {
     <div class="quiz-question">
       <h2 class="quiz-titre">Bilan du quiz</h2>
       <div class="quiz-nav quiz-nav-haut">
-        <button class="discret" id="q-revoir">‹ Revoir les questions</button>
         <span class="quiz-nav-droite">
           <button class="discret" id="q-nouveaux">Nouveau paramétrage</button>
           <button class="primaire" id="q-recommencer">Recommencer</button>
@@ -615,7 +627,6 @@ function dessinerBilanFinal() {
       <p class="note">Clique sur une espèce pour la voir sur iNaturalist.</p>
       <ol class="quiz-liste-bilan">${lignes}</ol>
     </div>`;
-  $('#q-revoir').addEventListener('click', () => { quizIndex = 0; dessinerQuestion(); });
   $('#q-nouveaux').addEventListener('click', () => { quizTirage = null; quizQuestions = []; dessinerQuiz(); });
   $('#q-recommencer').addEventListener('click', quizPreparer);
 }
