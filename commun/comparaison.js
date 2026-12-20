@@ -363,7 +363,7 @@ async function dessinerComparaison() {
   }
 
   if (ref) v.querySelectorAll('[data-ref]').forEach(img =>
-    img.addEventListener('click', () => ouvrirLoupe(ref.urls, +img.dataset.ref, ref.obs)));
+    img.addEventListener('click', () => ouvrirLoupe(ref.urls, +img.dataset.ref, ref.obs, false)));
   $('#cp-annot').addEventListener('change', e => { cpAnnot = e.target.value; dessinerComparaison(); });
   $('#cp-local').addEventListener('change', e => { cpLocal = e.target.checked; dessinerComparaison(); });
   $('#cp-vider').addEventListener('click', () => { etat.panier = []; dessinerComparaison(); surPanier(); });
@@ -448,10 +448,19 @@ function boutonPlusPhotos(id, encore) {
 /* Agrandissement par-dessus la page. La loupe reçoit toute la série de l'observation : les
    vignettes sont trop petites pour qu'on y feuillette confortablement, et le clic ouvre de
    toute façon l'agrandissement. Flèches, glissement et touches du clavier y fonctionnent. */
-function ouvrirLoupe(urls, index, obs) {
+function ouvrirLoupe(urls, index, obs, avecRef = true) {
   const l = $('#loupe'), bande = $('#loupe-bande');
   bande.innerHTML = urls.map(u =>
     `<img src="${String(u).replace('/medium.', '/large.')}" alt="">`).join('');
+
+  // Départ par une observation : sa photo s'affiche à côté de la photo de l'espèce.
+  const refUrl = avecRef && typeof depart !== 'undefined' && depart && depart.fiche && depart.fiche.photos && depart.fiche.photos[0];
+  const refBloc = $('#loupe-ref');
+  if (refBloc) {
+    l.classList.toggle('cote-a-cote', !!refUrl);
+    refBloc.hidden = !refUrl;
+    if (refUrl) refBloc.querySelector('img').src = String(refUrl).replace('/medium.', '/large.');
+  }
 
   const lien = $('#loupe-lien');
   lien.href = 'https://www.inaturalist.org/observations/' + obs;

@@ -32,6 +32,7 @@
       <h1 class="marque-titre-outil">Cequivit<em>ici</em></h1>
       <p class="outil-nom" data-t="outilIci">Exploration</p>
       <p class="sub" data-t="sous"></p>
+      <a class="source-inat" href="https://www.inaturalist.org" target="_blank" rel="noopener"><img src="../commun/img/inaturalist.png" alt="" onerror="this.remove()"><span data-t="sourceInat">Données : iNaturalist</span></a>
     </div>
   </div>
 </header>
@@ -126,6 +127,7 @@
 
   <nav class="onglets">
     <button class="actif" data-vue="liste" data-t="oListe">Liste</button>
+    <button data-vue="taxonomie" data-t="oTaxo">Taxonomie</button>
     <button data-vue="responsabilite" data-t="oResp">Responsabilité</button>
     <button data-vue="saison" data-t="oSaison">Saisonnalité</button>
     <button data-vue="decouverte" data-t="oDecouverte">Découvertes</button>
@@ -146,6 +148,9 @@
     <div class="vide"><strong data-t="oComm"></strong><span data-t="videComm"></span></div>
   </section>
 
+  <section class="vue" id="v-taxonomie">
+    <div class="vide"><strong data-t="rienCharge"></strong></div>
+  </section>
   <section class="vue" id="v-responsabilite">
     <p class="note" style="margin:0 0 14px" data-t="respIntro"></p>
     <div class="outils">

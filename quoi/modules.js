@@ -501,7 +501,7 @@ function brancherDepart() {
   }
   brancher('#do-flottant', 'click', () => {
     const o = depart && depart.fiche;
-    if (o && o.photos && o.photos.length) ouvrirLoupe(o.photos, 0, o.id);
+    if (o && o.photos && o.photos.length) ouvrirLoupe(o.photos, 0, o.id, false);
   });
   brancher('#do-niveau', 'change', () => {
     if (!depart || !depart.fiche || !depart.fiche.taxon) return;

@@ -108,6 +108,7 @@ function viderFiles() {
 function enFile(tache, prio = false) {
   return new Promise((ok, ko) => {
     attentes[prio ? 'prio' : 'fond'].push({ tache, ok, ko });
+    majActivite();
     boucler();
   });
 }
@@ -117,10 +118,31 @@ async function boucler() {
   tourne = true;
   while (attentes.prio.length || attentes.fond.length) {
     const item = attentes.prio.shift() || attentes.fond.shift();
+    majActivite();
     await attendreSonTour();
     try { item.ok(await item.tache()); } catch (e) { item.ko(e); }
+    majActivite();
   }
   tourne = false;
+  majActivite();
+}
+
+/* Activité visible en permanence : le nombre de requêtes encore en file, même quand aucune
+   phase de chargement ne le signale. Ainsi, rien ne charge « en silence ». */
+function majActivite() {
+  let el = $('#activite');
+  if (!el) {
+    const etatEl = $('#etat');
+    if (!etatEl) return;
+    el = document.createElement('span');
+    el.id = 'activite';
+    el.className = 'activite';
+    el.hidden = true;
+    etatEl.insertAdjacentElement('afterend', el);
+  }
+  const n = attentes.prio.length + attentes.fond.length + (tourne ? 1 : 0);
+  el.hidden = n === 0;
+  el.textContent = n ? '· ' + t('actRequetes', n) : '';
 }
 
 /* La file de requêtes espace les appels, mais elle ne les ordonne pas par tâche : deux

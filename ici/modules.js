@@ -2892,3 +2892,165 @@ demarrer([
     $('#f-seuil').addEventListener('change', e => { seuilMin = +e.target.value; dessinerResponsabilite(); });
   }
 ]);
+
+
+/* ============================================================
+   Onglet Taxonomie (Exploration) : même présentation que Identification
+   (fil d'Ariane, groupes en mosaïque, espèces, « Toutes les espèces »), sans les
+   éléments propres à Identification : badges géographiques, départ, période,
+   annotations et comparaison. Les photos viennent de l'inventaire, sans requête.
+   ============================================================ */
+
+let taxoNoeud = null;     // nœud courant (null : racine)
+let taxoToutes = false;   // planche de toutes les espèces de la branche
+const TAXO_PHOTOS = 4;    // photos en mosaïque par groupe
+
+/* Index de l'inventaire : pour chaque nœud, ses espèces (toutes, en dessous) et son total. */
+function taxoIndex() {
+  const toutes = new Map(), obs = new Map();
+  for (const e of etat.especes) {
+    if (!(e.nZone > 0)) continue;
+    for (const id of (e.anc || [])) {
+      if (!toutes.has(id)) toutes.set(id, []);
+      toutes.get(id).push(e);
+      obs.set(id, (obs.get(id) || 0) + e.nZone);
+    }
+    if (!toutes.has(e.id)) toutes.set(e.id, []);
+    toutes.get(e.id).push(e);
+    obs.set(e.id, (obs.get(e.id) || 0) + e.nZone);
+  }
+  return { toutes, obs };
+}
+
+/* Arbre complet, comme celui d'Identification : tous les rangs de la lignée sont gardés (sous-famille,
+   tribu, sous-genre…), y compris ceux que l'arbre compressé d'Exploration écarte. Reconstruit à
+   chaque affichage, à partir des espèces de l'inventaire. */
+function taxoRacineNoeud() {
+  const racine = { id: null, enfants: new Map() };
+  for (const e of etat.especes) {
+    if (!(e.nZone > 0)) continue;
+    let cour = racine;
+    for (const id of chaineBrute(e)) {
+      const a = etat.ancetres.get(id);
+      if (!a || !a.rang || a.rang === 'stateofmatter') continue;
+      if (!cour.enfants.has(id)) cour.enfants.set(id, { id, enfants: new Map() });
+      cour = cour.enfants.get(id);
+    }
+    if (cour.id !== e.id && !cour.enfants.has(e.id)) cour.enfants.set(e.id, { id: e.id, enfants: new Map() });
+  }
+  // Le tronc commun à toutes les espèces ne propose aucun choix : on part du dernier maillon.
+  let r = racine;
+  while (r.enfants.size === 1 && !etat.especes.some(x => x.id === r.id)) r = [...r.enfants.values()][0];
+  return r;
+}
+
+function taxoNomNoeud(id) {
+  if (!id) return { nom: t('toutesEsp'), rang: '', latin: false };
+  const a = etat.ancetres.get(id);
+  const e = etat.especes.find(x => x.id === id);
+  if (e) return { nom: nomCourt(e.nom, e.nomFr), rang: '', latin: vue.nommage === 'sci' || !e.nomFr };
+  if (!a) return { nom: '…', rang: '', latin: false };
+  return { nom: nomCourt(a.nom, a.nomFr), rang: NOM_RANG[a.rang] || a.rang || '', latin: vue.nommage === 'sci' || !a.nomFr };
+}
+
+function dessinerTaxonomie() {
+  const v = $('#v-taxonomie');
+  if (!v) return;
+  if (!etat.especes.length || !etat.arbre) return;
+
+  const racine = taxoRacineNoeud();
+  const idx = taxoIndex();
+  // Le nœud courant doit exister dans l'arbre, sinon on revient à la racine.
+  const trouver = id => {
+    const cherche = (n) => {
+      if (n.id === id) return n;
+      for (const c of n.enfants.values()) { const r = cherche(c); if (r) return r; }
+      return null;
+    };
+    return cherche(racine);
+  };
+  let courant = taxoNoeud ? trouver(taxoNoeud) : racine;
+  if (!courant) { courant = racine; taxoNoeud = null; }
+
+  // Fil d'Ariane : racine puis chaque branche ouverte (le chemin est reconstruit par les ancêtres).
+  const chemin = [];
+  if (courant.id) {
+    const lignee = (idx.toutes.get(courant.id) || [])[0];
+    const anc = lignee ? (lignee.anc || []) : [];
+    const debut = anc.indexOf(courant.id);
+    for (const id of anc.slice(0, debut >= 0 ? debut + 1 : anc.length)) {
+      if (trouver(id)) chemin.push(id);
+    }
+    if (!chemin.includes(courant.id)) chemin.push(courant.id);
+  }
+  const filHTML = [`<button class="discret${chemin.length ? '' : ' actif'}" data-taxo="">${echap(t('toutesEsp'))}</button>`]
+    .concat(chemin.map((id, k) => {
+      const x = taxoNomNoeud(id);
+      return `<button class="discret${k === chemin.length - 1 ? ' actif' : ''}" data-taxo="${id}"><span class="${x.latin ? 'lat' : ''}">${echap(x.nom)}</span>${x.rang ? ` <span class="n-rang">${echap(x.rang)}</span>` : ''}</button>`;
+    })).join('<span class="sep">›</span>');
+
+  // Groupes (nœuds enfants qui ne sont pas des espèces) et espèces directes.
+  const estEspece = n => etat.especes.some(e => e.id === n.id && (e.nZone > 0));
+  const enfants = [...courant.enfants.values()];
+  const groupesN = enfants.filter(c => !estEspece(c)).map(c => ({ c, obs: idx.obs.get(c.id) || 0 })).sort((a, b) => b.obs - a.obs);
+  const especesDirectes = enfants.filter(estEspece).map(c => ({ e: etat.especes.find(x => x.id === c.id), n: idx.obs.get(c.id) || 0 })).filter(x => x.e).sort((a, b) => b.n - a.n);
+
+  const toutesVue = taxoToutes && courant.enfants.size > 0;
+  const source = toutesVue ? (idx.toutes.get(courant.id) || courant.enfants.size && []).slice().sort((a, b) => b.nZone - a.nZone).map(e => ({ e, n: e.nZone })) : especesDirectes;
+
+  const groupes = groupesN.map(({ c, obs }) => {
+    const x = taxoNomNoeud(c.id);
+    const toutesDessous = (idx.toutes.get(c.id) || []).slice().sort((a, b) => b.nZone - a.nZone);
+    const photos = toutesDessous.filter(e => e.photo).slice(0, TAXO_PHOTOS).map(e =>
+      `<span class="t-photo" title="${echap(nomCourt(e.nom, e.nomFr))}"><img src="${echap(e.photo)}" loading="lazy" decoding="async" alt=""></span>`).join('');
+    const principales = toutesDessous.slice(0, 3).map(e => nomCourt(e.nom, e.nomFr)).join(', ');
+    const nbEsp = toutesDessous.length;
+    return `<button class="taxo-groupe" data-taxo="${c.id}">
+      <span class="t-photos n${Math.min(toutesDessous.length, TAXO_PHOTOS)}">${photos}</span>
+      <span class="t-nom">
+        <span><span class="${x.latin ? 'lat' : ''}">${echap(x.nom)}</span> <span class="n-rang">${echap(x.rang)}</span></span>
+        <span class="t-principales">${echap(principales)}${nbEsp > 3 ? '…' : ''}</span>
+        <span class="t-detail">${nb(nbEsp)} ${t('especes')} · ${nb(obs)} ${t('obs')}</span>
+      </span>
+    </button>`;
+  }).join('');
+
+  const especes = source.map(({ e, n }) => {
+    const img = e.photo;
+    return `<div class="taxo-espece">
+      <a class="img" href="${lienTaxon(e.id, false)}" target="_blank" rel="noopener">${img ? `<img src="${echap(img)}" loading="lazy" decoding="async" alt="">` : ''}</a>
+      <span class="t-nom">${blocNoms(e.nom, e.nomFr)}
+        <span class="t-detail">${nb(n)} ${t('obs')}</span></span>
+    </div>`;
+  }).join('');
+
+  const x = taxoNomNoeud(courant.id);
+  const bascule = courant.enfants.size ? `<button class="${toutesVue ? 'primaire' : 'discret'}" id="t-toutes">${
+    toutesVue ? t('taGroupes') : t('taToutes', nb((idx.toutes.get(courant.id) || []).length))}</button>` : '';
+
+  v.innerHTML = `
+    <div class="taxo-fil" style="margin-bottom:12px">${filHTML}${bascule ? `<span class="t-bascule">${bascule}</span>` : ''}</div>
+    ${toutesVue
+      ? `<h3 class="titre-conf">${t('taToutesTitre', echap(x.nom), nb((idx.toutes.get(courant.id) || []).length))}</h3>
+         <div class="taxo-especes">${especes}</div>`
+      : `${groupes ? `<div class="taxo-groupes">${groupes}</div>` : ''}
+         ${especes ? `${groupes ? `<h3 class="titre-conf" style="margin-top:22px">${t('taEspecesDirectes', echap(x.nom))}</h3>` : ''}
+           <div class="taxo-especes">${especes}</div>` : ''}`}`;
+
+  v.querySelectorAll('[data-taxo]').forEach(b => b.addEventListener('click', () => {
+    const id = b.dataset.taxo ? +b.dataset.taxo : null;
+    taxoNoeud = id;
+    taxoToutes = false;
+    dessinerTaxonomie();
+  }));
+  const bt = $('#t-toutes');
+  if (bt) bt.addEventListener('click', () => { taxoToutes = !taxoToutes; dessinerTaxonomie(); });
+}
+
+module({
+  id: 'taxonomie',
+  dessiner: dessinerTaxonomie,
+  ouvrir: dessinerTaxonomie,
+  vider() { taxoNoeud = null; taxoToutes = false; dessinerTaxonomie(); }
+});
+

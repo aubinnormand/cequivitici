@@ -265,7 +265,8 @@ async function ouvrirFiche(id, nom) {
   // Chaque bloc se remplit dès que sa réponse arrive, si la fiche est toujours celle-ci.
   const pret = (fn) => (cas) => { if (ficheCourante === id) fn(cas); };
 
-  photosFiche(id).then(pret(d => {
+  // Les photos d'abord : leur seconde page passe avant le reste de la file.
+  const pPhotos = photosFiche(id).then(pret(d => {
     if (!local) setTitre(nom || d.nom || '', d.nomFr || '');
     recadrerFiche(d.points);
     $('#fiche-photos').innerHTML = d.photos.length
@@ -273,6 +274,7 @@ async function ouvrirFiche(id, nom) {
       : `<p>${echap(t('ficheAucune'))}</p>`;
   })).catch(() => { if (ficheCourante === id) $('#fiche-photos').innerHTML = `<p>${echap(t('ficheAucune'))}</p>`; });
 
+  const suite = () => {
   uicnFiche(id).then(pret(code => {
     $('#fiche-uicn').innerHTML = code ? pastilleIUCN(code) : '';
   })).catch(() => {});
@@ -310,6 +312,8 @@ async function ouvrirFiche(id, nom) {
     console.warn('Fiche — sous-espèces : échec de la requête', err);
     if (ficheCourante === id) $('#fiche-ss').innerHTML = `<p>${echap(t('ficheSsAucune'))}</p>`;
   });
+  };
+  pPhotos.finally(() => { if (ficheCourante === id) suite(); });
 
 }
 

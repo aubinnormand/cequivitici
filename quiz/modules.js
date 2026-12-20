@@ -21,6 +21,22 @@ const quizCache = new Map();   // index → promesse de { photos, propositions }
 const QUIZ_REGNE_PLANTES = 47126;
 const QUIZ_ANNOT_SEXE = 9, QUIZ_SEXE_MALE = 10, QUIZ_SEXE_FEMELLE = 11;
 const QUIZ_ANNOT_PHENO = 12, QUIZ_FLEUR = 14, QUIZ_FRUIT = 15;
+const QUIZ_ANNOT_STADE = 1;   // « Life Stage » : identifiant retrouvé dans la liste des termes d'iNaturalist
+let quizStadeLarve = undefined;   // undefined = pas encore demandé ; null = introuvable
+
+/* Identifiant de l'annotation « larve » (stade de vie), lu une seule fois dans les termes contrôlés. */
+async function quizLarveId() {
+  if (quizStadeLarve !== undefined) return quizStadeLarve;
+  try {
+    const d = await appel('/controlled_terms', { locale:'en' }, false, false);
+    const terme = (d.results || []).find(t => t.label === 'Life Stage');
+    const val = terme && (terme.values || []).find(v => v.label === 'Larva');
+    quizStadeLarve = val ? val.id : null;
+  } catch (e) {
+    quizStadeLarve = null;
+  }
+  return quizStadeLarve;
+}
 
 /* ---------- Utilitaires ---------- */
 
@@ -105,7 +121,8 @@ async function quizCandidatesPhotos(e, prio) {
     liste.push({ url,
                  large: ph.large_url || url.replace('/medium.', '/large.'),
                  credit: ph.attribution || '',
-                 sexe: quizAnnot(o, QUIZ_ANNOT_SEXE), pheno: quizAnnot(o, QUIZ_ANNOT_PHENO) });
+                 sexe: quizAnnot(o, QUIZ_ANNOT_SEXE), pheno: quizAnnot(o, QUIZ_ANNOT_PHENO),
+                 stade: quizAnnot(o, QUIZ_ANNOT_STADE) });
   }
   return liste;
 }
@@ -131,7 +148,9 @@ function quizChoisirPhotos(e, photos) {
   }
   const males = photos.filter(x => x.sexe === QUIZ_SEXE_MALE);
   const femelles = photos.filter(x => x.sexe === QUIZ_SEXE_FEMELLE);
-  choisies = [...prendre(males, 2), ...prendre(femelles, 2)];
+  // Une larve, quand iNaturalist en a une pour cette espèce, prend une place de l'animal.
+  const larves = photos.filter(x => quizStadeLarve && x.stade === quizStadeLarve);
+  choisies = [...prendre(males, 2), ...prendre(femelles, 2), ...prendre(larves, 1)];
   choisies = [...choisies, ...prendre(quizMelanger(photos), 8 - choisies.length)];
   return choisies.slice(0, 8);
 }
@@ -242,7 +261,8 @@ function quizPropositions(e, n) {
 
 function quizEvaluerSaisie(e, texte) {
   const n = quizNorm(texte);
-  if (!n) return { points: 0, niveau: 'rien' };
+  // Sans réponse, la question compte comme fausse (0 point).
+  if (!n) return { points: 0, niveau: 'faux' };
   if (quizAccepte(e, n)) return { points: 4, niveau: 'espece' };
   const g = quizGenre(e);
   if (g && n === quizNorm(g.nom)) return { points: 2, niveau: 'genre' };
@@ -269,6 +289,7 @@ function quizCharger(i, prio) {
   if (!quizCache.has(i)) {
     const e = quizQuestions[i];
     const p = (async () => {
+      if (!quizEstPlante(e)) await quizLarveId();   // pour les animaux : la larve, si elle existe
       const brutes = await quizCandidatesPhotos(e, prio);
       return { photos: quizChoisirPhotos(e, brutes), propositions: quizPropositions(e, quizNbPropositions()) };
     })();
@@ -447,6 +468,20 @@ async function dessinerQuestion() {
   quizCharger(i + 1, false);   // la question suivante se charge pendant qu'on répond
 }
 
+/* Suggestions de la saisie : espèces, genres et familles du quiz (et noms vernaculaires si l'option
+   est active). Le navigateur les filtre au fil de la frappe. */
+function quizSuggestions() {
+  const noms = new Set();
+  for (const x of quizQuestions) {
+    noms.add(x.nom);
+    if (quizReglages.vernaculaire && x.nomFr) noms.add(quizVern(x));
+    const g = quizGenre(x), f = quizFamille(x);
+    if (g) noms.add(g.nom);
+    if (f) noms.add(f.nom);
+  }
+  return [...noms].sort((a, b) => a.localeCompare(b, 'fr'));
+}
+
 function dessinerReponse(i, e, propositions, deja) {
   const zone = $('#q-reponse');
   if (deja) { zone.innerHTML = quizBilanQuestion(e, deja); return; }
@@ -461,12 +496,12 @@ function dessinerReponse(i, e, propositions, deja) {
     return;
   }
   zone.innerHTML = `<div class="quiz-saisie">
-      <input type="text" id="q-saisie" placeholder="${quizReglages.vernaculaire ? 'Nom scientifique ou vernaculaire' : 'Nom scientifique'}" autocomplete="off">
+      <input type="text" id="q-saisie" list="q-suggest" placeholder="${quizReglages.vernaculaire ? 'Nom scientifique ou vernaculaire' : 'Nom scientifique'}" autocomplete="off">
+      <datalist id="q-suggest">${quizSuggestions().map(x => `<option value="${echap(x)}"></option>`).join('')}</datalist>
       <button class="primaire" id="q-valider">Valider</button>
     </div>`;
   const saisir = () => {
     const txt = $('#q-saisie').value;
-    if (!txt.trim()) return;
     valider(i, e, quizEvaluerSaisie(e, txt), txt.trim());
   };
   $('#q-valider').addEventListener('click', saisir);

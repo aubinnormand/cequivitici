@@ -1,0 +1,9 @@
+Logo iNaturalist (optionnel)
+
+Pour afficher le logo à côté de « Données : iNaturalist », téléchargez le fichier PNG officiel
+sur la page presse d'iNaturalist (https://www.inaturalist.org/pages/press), renommez-le
+inaturalist.png et placez-le dans ce dossier.
+
+Conditions à respecter (aide d'iNaturalist) : le logo sert à renvoyer vers iNaturalist, sans
+laisser entendre un soutien de leur part, et sans être vendu. Si le fichier est absent, seul le
+texte s'affiche.
