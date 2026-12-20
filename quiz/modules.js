@@ -10,7 +10,7 @@
    4 points, genre 2, famille 1, sinon 0.
    ============================================================ */
 
-const quizReglages = { difficulte: 80, favoriser: true, nombre: 10, mode: 'saisie', vernaculaire: true };
+const quizReglages = { difficulte: 80, favoriser: true, nombre: 10, mode: 'saisie', vernaculaire: true };   // noms vernaculaires toujours inclus
 let quizTirage = null;     // { especes, poolTaille }
 let quizQuestions = [];
 let quizIndex = 0;
@@ -392,8 +392,6 @@ function dessinerQuiz() {
         <div>
           <span class="tit">Réponse</span>
           <div class="quiz-choix">${radios('q-mode', [['saisie', 'Saisie libre'], ['qcm4', '4 propositions'], ['qcm8', '8 propositions']], r.mode)}</div>
-          <label class="quiz-interrupteur"><input type="checkbox" id="q-vernaculaire"${r.vernaculaire ? ' checked' : ''}>
-            <span>Inclure les noms vernaculaires</span></label>
           <p class="note">Le nom scientifique est toujours accepté.</p>
         </div>
       </div>
@@ -412,7 +410,6 @@ function dessinerQuiz() {
   v.querySelectorAll('input[name="q-mode"]').forEach(b =>
     b.addEventListener('change', e => { if (e.target.checked) r.mode = e.target.value; }));
   $('#q-favoriser').addEventListener('change', e => { r.favoriser = e.target.checked; });
-  $('#q-vernaculaire').addEventListener('change', e => { r.vernaculaire = e.target.checked; });
   $('#q-preparer').addEventListener('click', quizPreparer);
 }
 
@@ -468,18 +465,33 @@ async function dessinerQuestion() {
   quizCharger(i + 1, false);   // la question suivante se charge pendant qu'on répond
 }
 
-/* Suggestions de la saisie : espèces, genres et familles du quiz (et noms vernaculaires si l'option
-   est active). Le navigateur les filtre au fil de la frappe. */
-function quizSuggestions() {
-  const noms = new Set();
-  for (const x of quizQuestions) {
-    noms.add(x.nom);
-    if (quizReglages.vernaculaire && x.nomFr) noms.add(quizVern(x));
-    const g = quizGenre(x), f = quizFamille(x);
-    if (g) noms.add(g.nom);
-    if (f) noms.add(f.nom);
+/* Suggestions de la saisie, à partir de toutes les espèces de l'inventaire :
+   - tant qu'aucun espace n'est tapé : seulement les genres qui commencent par le texte ;
+   - après l'espace (le genre est entré) et dès la première lettre de l'espèce : les espèces de
+     ce genre, en nom scientifique entier et en nom vernaculaire, qui commencent par le texte. */
+function quizSuggestionsSaisie(brut) {
+  const n = quizNorm(brut);
+  if (!n) return [];
+  const texte = brut.replace(/^\s+/, '');
+  if (!/\s/.test(texte)) {
+    const genres = new Map();
+    for (const e of etat.especes) {
+      const g = (e.nom || '').split(' ')[0];
+      if (g && !genres.has(quizNorm(g))) genres.set(quizNorm(g), g);
+    }
+    return [...genres.entries()].filter(([k]) => k.startsWith(n)).slice(0, 8)
+      .map(([, g]) => ({ valeur: g + ' ', affiche: g, sous: 'genre' }));
   }
-  return [...noms].sort((a, b) => a.localeCompare(b, 'fr'));
+  // Genre entré et espace tapé, mais pas encore de lettre de l'espèce : aucune suggestion.
+  if (!texte.slice(texte.indexOf(' ') + 1).trim()) return [];
+  const genre = quizNorm(texte.split(/\s+/)[0]);
+  const liste = [];
+  for (const e of etat.especes) {
+    if (quizNorm((e.nom || '').split(' ')[0]) !== genre) continue;
+    if (quizNorm(e.nom).startsWith(n)) liste.push({ valeur: e.nom, affiche: e.nom, sous: e.nomFr ? capitaliser(e.nomFr) : '' });
+    if (e.nomFr && quizNorm(e.nomFr).startsWith(n)) liste.push({ valeur: capitaliser(e.nomFr), affiche: capitaliser(e.nomFr), sous: e.nom });
+  }
+  return liste.slice(0, 8);
 }
 
 function dessinerReponse(i, e, propositions, deja) {
@@ -496,16 +508,33 @@ function dessinerReponse(i, e, propositions, deja) {
     return;
   }
   zone.innerHTML = `<div class="quiz-saisie">
-      <input type="text" id="q-saisie" list="q-suggest" placeholder="${quizReglages.vernaculaire ? 'Nom scientifique ou vernaculaire' : 'Nom scientifique'}" autocomplete="off">
-      <datalist id="q-suggest">${quizSuggestions().map(x => `<option value="${echap(x)}"></option>`).join('')}</datalist>
+      <div class="quiz-champ">
+        <input type="text" id="q-saisie" placeholder="Genre, puis espèce (nom scientifique ou vernaculaire)" autocomplete="off">
+        <div class="quiz-suggest" id="q-suggest" hidden></div>
+      </div>
       <button class="primaire" id="q-valider">Valider</button>
     </div>`;
+  const champ = $('#q-saisie'), liste = $('#q-suggest');
+  const afficher = () => {
+    const sug = quizSuggestionsSaisie(champ.value);
+    liste.innerHTML = sug.map((x, k) => `<button type="button" class="quiz-sug" data-k="${k}"><span>${echap(x.affiche)}</span>${x.sous ? `<span class="quiz-sug-sous">${echap(x.sous)}</span>` : ''}</button>`).join('');
+    liste.hidden = !sug.length;
+    liste.querySelectorAll('[data-k]').forEach(b => b.addEventListener('mousedown', ev => {
+      ev.preventDefault();   // garde le focus dans le champ
+      champ.value = sug[+b.dataset.k].valeur;
+      afficher();
+      champ.focus();
+    }));
+  };
+  champ.addEventListener('input', afficher);
+  champ.addEventListener('blur', () => { setTimeout(() => { liste.hidden = true; }, 150); });
+  champ.addEventListener('focus', afficher);
   const saisir = () => {
     const txt = $('#q-saisie').value;
     valider(i, e, quizEvaluerSaisie(e, txt), txt.trim());
   };
   $('#q-valider').addEventListener('click', saisir);
-  $('#q-saisie').addEventListener('keydown', ev => { if (ev.key === 'Enter') saisir(); });
+  $('#q-saisie').addEventListener('keydown', ev => { if (ev.key === 'Enter') { liste.hidden = true; saisir(); } });
   $('#q-saisie').focus();
 }
 

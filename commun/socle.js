@@ -613,7 +613,7 @@ function majURL(nouvelleEntree = false) {
 async function lireURL() {
   const p = new URLSearchParams(location.search);
   if (p.get('validation')) { etat.qualite = p.get('validation'); $('#f-qualite').checked = etat.qualite === 'toutes'; }
-  if (p.get('noms')) { vue.nommage = p.get('noms'); $('#f-nommage').value = vue.nommage; }
+  if (p.get('noms')) { vue.nommage = p.get('noms'); if ($('#f-nommage')) $('#f-nommage').value = vue.nommage; }
 
   const onglet = p.get('onglet');
   if (onglet) {
@@ -1127,7 +1127,7 @@ document.addEventListener('click', e => {
    Sans cette précaution, une page dépourvue d'un menu interromprait le socle entier. */
 const brancher = (sel, ev, fn) => { const e = $(sel); if (e) e.addEventListener(ev, fn); };
 
-brancher('#f-nommage', 'change', e => {
+if ($('#f-nommage')) brancher('#f-nommage', 'change', e => {
   vue.nommage = e.target.value;
   majURL();
   if (etat.especes.length) renommer();
