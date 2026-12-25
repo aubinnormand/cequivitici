@@ -1,8 +1,8 @@
 /* ============================================================
    Quiz
    ------------------------------------------------------------
-   Difficulté : Facile (50 % des espèces les plus observées), Moyen (80 %),
-   Difficile (100 %). Photos : 8 par question. Animal : 2 mâles, 2 femelles
+   Difficulté : Facile (25 % des espèces les plus observées), Moyen (50 %),
+   Difficile (75 %), Expert (100 %). Photos : 8 par question. Animal : 2 mâles, 2 femelles
    quand annotés, sinon photos quelconques. Plante : 2 fleurs, 2 fruits,
    2 sans fleur ni fruit, 2 au hasard. Les photos viennent d'une page prise
    au hasard parmi les observations, et non des plus votées.
@@ -10,7 +10,7 @@
    4 points, genre 2, famille 1, sinon 0.
    ============================================================ */
 
-const quizReglages = { difficulte: 80, favoriser: true, nombre: 10, mode: 'saisie', vernaculaire: true };   // noms vernaculaires toujours inclus
+const quizReglages = { difficulte: 50, favoriser: true, nombre: 10, mode: 'saisie', vernaculaire: true };   // noms vernaculaires toujours inclus
 let quizTirage = null;     // { especes, poolTaille }
 let quizQuestions = [];
 let quizIndex = 0;
@@ -381,8 +381,8 @@ function dessinerQuiz() {
       <div class="champs">
         <div>
           <span class="tit">Difficulté</span>
-          <div class="quiz-choix">${radios('q-difficulte', [[50, 'Facile'], [80, 'Moyen'], [100, 'Difficile']], r.difficulte)}</div>
-          <p class="note">Facile : 50 % des espèces les plus observées · Moyen : 80 % · Difficile : toutes.</p>
+          <div class="quiz-choix">${radios('q-difficulte', [[25, 'Facile'], [50, 'Moyen'], [75, 'Difficile'], [100, 'Expert']], r.difficulte)}</div>
+          <p class="note">Part des espèces les plus observées : Facile 25 % · Moyen 50 % · Difficile 75 % · Expert 100 %.</p>
         </div>
         <div>
           <span class="tit">Nombre de questions</span>

@@ -96,6 +96,11 @@ async function chargerMaintenant(neuf = false) {
     }
     dessinerUn('liste');
     progression(t('mPret', nb(etat.especes.length)), null);
+    // L'inventaire est prêt : il passe au gris tout de suite. Les compléments (classement, effectifs,
+    // liste du compte, saisonnalité) continuent en arrière-plan, signalés par le compteur de requêtes.
+    etat.enCours = false;
+    etat.cleChargee = cleInventaire();
+    majBoutonCharger();
     $('#lancer').disabled = false;
     enTache(() => completer(gen));   // file d'attente : la suite ne s'intercale pas
   } catch (e) {
@@ -130,9 +135,6 @@ async function completer(gen, manquantSeulement = false) {
       fait = true;
     }
     if (fait) { progression(t('mComplet'), null); enregistrer(); }
-    etat.enCours = false;
-    etat.cleChargee = fait ? cleInventaire() : null;
-    majBoutonCharger();
   } catch (e) {
     if (e instanceof Annule) return;
     etat.enCours = false;

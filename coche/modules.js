@@ -1840,6 +1840,7 @@ async function lancerClassement() {
   if (classementEnCours || classement) return;
   classementEnCours = true;
   const gen = generation;
+  progression(t('mClassement'), null);   // le classement ne doit pas charger en silence
   dessinerClassement();
   try {
     classement = await chargerClassement(gen);
@@ -2232,3 +2233,91 @@ module({
    ============================================================ */
 
 demarrer();
+
+/* ============================================================
+   Chronologie : les espèces de l'inventaire chargé que le compte a déjà vues, triées par date de
+   première observation (la plus récente d'abord). Les dates se calculent automatiquement à
+   l'ouverture de l'onglet (une fois par chargement), en parcourant les observations du compte dans
+   l'ordre chronologique. Menu : vues ici (dans la zone) ou partout.
+   ============================================================ */
+
+const CHRONO_LOT = 1000;     // espèces par requête (comme la Lifelist de Glauber Ramos)
+let chronoDates = null;      // Map id d'espèce → date de première observation par le compte
+let chronoEnCours = false;   // calcul des dates en cours
+let chronoPortee = 'ici';    // 'ici' : vues dans la zone · 'monde' : vues partout
+
+function chronoVues() {
+  if (!etat.especes.length || !perso) return [];
+  const vu = chronoPortee === 'ici' ? id => perso.ici.has(id) : id => perso.monde.has(id);
+  return etat.especes.filter(e => e.nZone > 0 && vu(e.id));
+}
+
+async function chronoCalculer() {
+  if (chronoEnCours || !etat.pseudo) return;
+  const gen = generation;
+  // Les espèces à dater : celles de l'inventaire déjà vues par le compte, où qu'elles aient été vues.
+  const cibles = [...new Set(etat.especes.filter(e => e.nZone > 0 && perso && perso.monde.has(e.id)).map(e => e.id))];
+  if (!cibles.length) { chronoDates = new Map(); dessinerChrono(); return; }
+  chronoEnCours = true;
+  dessinerChrono();
+  const trouvees = new Map();
+  try {
+    // Toutes les observations du compte (aucun filtre de territoire), par lots de CHRONO_LOT espèces,
+    // dans l'ordre chronologique. Un lot s'arrête dès que chacune de ses espèces a sa première date.
+    for (let k = 0; k < cibles.length; k += CHRONO_LOT) {
+      const lot = cibles.slice(k, k + CHRONO_LOT);
+      const restantes = new Set(lot);
+      for (let page = 1; restantes.size && page <= 500; page++) {
+        const d = await appel('/observations', {
+          user_id: etat.pseudo.id, taxon_id: lot.join(','), order_by: 'observed_on', order: 'asc', per_page: 200, page,
+        }, false, true);
+        verifier(gen);
+        for (const o of d.results || []) {
+          if (!o.observed_on || !o.taxon) continue;
+          const cle = [o.taxon.id, ...(o.taxon.ancestor_ids || [])].find(id => restantes.has(id));
+          if (cle !== undefined) { trouvees.set(cle, o.observed_on); restantes.delete(cle); }
+        }
+        if ((d.results || []).length < 200) break;
+      }
+    }
+    chronoDates = trouvees;
+  } catch (e) {
+    if (!(e instanceof Annule)) console.warn('Chronologie : calcul interrompu', e);
+  } finally {
+    chronoEnCours = false;
+    if (gen === generation) dessinerChrono();
+  }
+}
+
+function dessinerChrono() {
+  const v = $('#v-chrono');
+  if (!v) return;
+  if (!etat.especes.length) { v.innerHTML = `<div class="vide"><strong>${t('rienCharge')}</strong></div>`; return; }
+  const vues = chronoVues();
+  const dates = chronoDates || new Map();
+  const liste = vues.map(e => ({ e, date: dates.get(e.id) || null }))
+    .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+
+  const menu = `<select id="chrono-portee" aria-label="Vues">
+      <option value="ici"${chronoPortee === 'ici' ? ' selected' : ''}>${t('chronoIci')}</option>
+      <option value="monde"${chronoPortee === 'monde' ? ' selected' : ''}>${t('chronoPartout')}</option>
+    </select>`;
+  const etatTxt = chronoEnCours ? `<span class="chrono-etat">${t('chronoEnCours')}</span>` : '';
+  const corps = !vues.length
+    ? `<div class="vide"><strong>${t('chronoVide')}</strong></div>`
+    : `<div class="chrono-grille">${liste.map(({ e, date }) => `<div class="chrono-carte">
+          <span class="chrono-img">${e.photo ? `<img src="${echap(e.photo)}" loading="lazy" decoding="async" alt="">` : ''}</span>
+          <span class="chrono-nom">${blocNoms(e.nom, e.nomFr)}</span>
+          <span class="chrono-date">${date ? echap(date) : (chronoEnCours ? '…' : t('chronoAucune'))}</span>
+          <span class="chrono-obs">${nb(e.nZone)} ${t('obs')}</span></div>`).join('')}</div>`;
+
+  v.innerHTML = `<div class="chrono-barre">${menu}${etatTxt}</div>${corps}`;
+  $('#chrono-portee').addEventListener('change', e => { chronoPortee = e.target.value; dessinerChrono(); });
+}
+
+module({
+  id: 'chrono',
+  dessiner: dessinerChrono,
+  ouvrir() { dessinerChrono(); if (!chronoDates && !chronoEnCours) chronoCalculer(); },
+  vider() { chronoDates = null; chronoEnCours = false; dessinerChrono(); }
+});
