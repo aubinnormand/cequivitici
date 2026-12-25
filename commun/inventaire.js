@@ -729,7 +729,19 @@ function homogeneiser(n) {
 function ordonnerBranches(l) {
   if (vue.tri === 'nom')
     return l.sort((a, b) => infoNoeud(a).nom.localeCompare(infoNoeud(b).nom, langue));
-  return l.sort((a, b) => b.n - a.n);
+  // Par nombre d'espèces ; à égalité, par nombre d'observations de la branche.
+  const obs = obsParNoeud();
+  return l.sort((a, b) => (b.n - a.n) || ((obs.get(b.id) || 0) - (obs.get(a.id) || 0)));
+}
+
+/* Nombre d'observations de chaque nœud (espèce et ancêtres), pour départager les égalités. */
+function obsParNoeud() {
+  const par = new Map();
+  for (const e of etat.especes) {
+    if (!(e.nZone > 0)) continue;
+    for (const id of [...(e.anc || []), e.id]) par.set(id, (par.get(id) || 0) + e.nZone);
+  }
+  return par;
 }
 
 function infoNoeud(n) {
